@@ -4,5 +4,6 @@ public enum DispatchStatus {
     SEARCHING,
     MATCHED,
     EXPIRED,
-    FAILED
+    FAILED,
+    CANCELLED
 }

@@ -1,5 +1,7 @@
 package foo.hari.rideshare.dispatch.consumer;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import foo.hari.rideshare.dispatch.dto.RideCancelledEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import foo.hari.rideshare.dispatch.dto.RideDeclinedEvent;
 import foo.hari.rideshare.dispatch.dto.RideRequestedEvent;
@@ -37,6 +39,21 @@ public class DispatchKafkaListener {
             dispatchService.handleRideDeclined(objectMapper.readValue(payload, RideDeclinedEvent.class));
         } catch (Exception e) {
             log.error("Failed to process ride declined message payload={}", payload, e);
+        }
+    }
+
+    @KafkaListener(topics = "${app.kafka.topics.ride-cancelled}")
+    public void onRideCancelled(String payload) {
+        try {
+            RideCancelledEvent event = objectMapper.readValue(payload, RideCancelledEvent.class);
+            try {
+                dispatchService.handleRideCancelled(event);
+            } catch (DataIntegrityViolationException e) {
+                // The request was stored at the same moment; the row now exists, so this succeeds
+                dispatchService.handleRideCancelled(event);
+            }
+        } catch (Exception e) {
+            log.error("Failed to process ride cancelled message payload={}", payload, e);
         }
     }
 }

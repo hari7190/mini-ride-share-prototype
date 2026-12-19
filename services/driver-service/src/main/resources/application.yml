@@ -31,6 +31,7 @@ app:
       ride-accepted: ride-accepted.v1
       driver-declined: driver-declined.v1
       ride-completed: ride-completed.v1
+      ride-cancelled: ride-cancelled.v1
       user-created: user-created.v1
     events:
       driver-assigned:

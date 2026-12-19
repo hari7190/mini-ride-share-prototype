@@ -1,5 +1,7 @@
 package foo.hari.rideshare.rider.controller;
 
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import foo.hari.rideshare.rider.config.SecurityConfig;
 import foo.hari.rideshare.rider.dto.RideRequestDTO;
 import foo.hari.rideshare.rider.dto.RideStatusDTO;
@@ -20,6 +22,8 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,7 +62,7 @@ class RiderControllerTest {
     @Test
     void getRideStatus_returnsOwnRide() throws Exception {
         when(riderService.getRideStatus(7L, RIDER_ID))
-                .thenReturn(Optional.of(new RideStatusDTO(7L, RideStatus.ACCEPTED, DRIVER_ID)));
+                .thenReturn(Optional.of(new RideStatusDTO(7L, RideStatus.ACCEPTED, DRIVER_ID, null)));
 
         mockMvc.perform(get("/api/rider/status/7").with(jwt().jwt(j -> j.subject(RIDER_ID))))
                 .andExpect(status().isOk())
@@ -73,6 +77,21 @@ class RiderControllerTest {
 
         mockMvc.perform(get("/api/rider/status/8").with(jwt().jwt(j -> j.subject(RIDER_ID))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cancelRide_delegatesForTheCaller() throws Exception {
+        mockMvc.perform(post("/api/rider/cancel/7").with(jwt().jwt(j -> j.subject(RIDER_ID))))
+                .andExpect(status().isOk());
+        verify(riderService).cancelRide(7L, RIDER_ID);
+    }
+
+    @Test
+    void cancelRide_whenAlreadyCompleted_isConflict() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(riderService).cancelRide(7L, RIDER_ID);
+
+        mockMvc.perform(post("/api/rider/cancel/7").with(jwt().jwt(j -> j.subject(RIDER_ID))))
+                .andExpect(status().isConflict());
     }
 
     @Test

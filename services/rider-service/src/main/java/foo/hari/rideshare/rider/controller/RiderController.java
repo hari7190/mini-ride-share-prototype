@@ -61,4 +61,14 @@ public class RiderController {
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
+    /**
+     * POST /api/rider/cancel/{id}
+     * Cancels one of the caller's own rides; 409 once it is completed or already cancelled.
+     */
+    @PostMapping("/cancel/{id}")
+    public ResponseEntity<String> cancelRide(@PathVariable("id") Long id, @AuthenticationPrincipal Jwt jwt) {
+        riderService.cancelRide(id, jwt.getSubject());
+        return ResponseEntity.ok("ride-cancelled");
+    }
 }

@@ -4,5 +4,7 @@ public enum RideStatus {
     MATCHED,
     ACCEPTED,
     DECLINED,
-    FINISHED
+    FINISHED,
+    /** Event only: the driver was already on another ride when this one was assigned. */
+    DRIVER_BUSY
 }

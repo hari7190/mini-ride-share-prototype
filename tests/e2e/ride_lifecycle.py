@@ -25,6 +25,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("base", nargs="?", default="http://localhost")
 parser.add_argument("--service", action="append", default=[], metavar="NAME=URL")
 parser.add_argument("--timeout", type=float, default=60, help="seconds to wait for each async step")
+parser.add_argument("--check-expiry", action="store_true",
+                    help="also wait for a ride with no drivers to be cancelled (set --timeout above the search timeout)")
 args = parser.parse_args()
 services = dict(s.split("=", 1) for s in args.service)
 
@@ -72,9 +74,9 @@ def sign_up(name, role):
     return body["token"]
 
 
-def request_ride(token):
+def request_ride(token, lon=LON, lat=LAT):
     status, ride_id = call("POST", "rider", "request", token,
-                           {"pickupLocation": f"{LON},{LAT}", "destination": f"{LON + 0.1},{LAT + 0.1}"})
+                           {"pickupLocation": f"{lon},{lat}", "destination": f"{lon + 0.1},{lat + 0.1}"})
     check("request a ride", status, 201)
     return ride_id
 
@@ -122,4 +124,45 @@ check("far driver is free again", current_ride(far), 204)
 check("near driver accepts the second ride", call("POST", "driver", "accept-ride", near)[0], 200)
 check("near driver finishes", call("POST", "driver", "ride-finished", near)[0], 200)
 wait_for("second ride is COMPLETED", lambda: ride_status(second), "COMPLETED")
+# Nobody is within range of this spot until a driver moves there
+AWAY = LAT - 5
+if args.check_expiry:
+    abandoned = request_ride(rider, lat=AWAY - 5)  # checked at the end
+waiting = request_ride(rider, lat=AWAY)
+nearby = request_ride(rider)  # requested later, so once it is offered the waiting ride was considered too
+wait_for("drivers are only offered the ride in range", lambda: (current_ride(near), current_ride(far)),
+         ((nearby, "MATCHED"), 204))
+check("ride with no driver in range keeps waiting", ride_status(waiting), "PENDING")
+check("rider cancels before the driver accepts", call("POST", "rider", f"cancel/{nearby}", rider)[0], 200)
+wait_for("near driver is free again", lambda: current_ride(near), 204)
+check("near driver moves into range", call("PATCH", "locationtracker", "update", near,
+                                           {"currentLocation": f"{LON},{AWAY}"})[0], 200)
+wait_for("waiting ride is offered to them", lambda: current_ride(near), (waiting, "MATCHED"))
+check("near driver accepts", call("POST", "driver", "accept-ride", near)[0], 200)
+wait_for("rider sees ACCEPTED", lambda: ride_status(waiting), "ACCEPTED")
+
+check("other users cannot cancel the ride", call("POST", "rider", f"cancel/{waiting}", far)[0], 404)
+check("rider cancels", call("POST", "rider", f"cancel/{waiting}", rider)[0], 200)
+check("ride is CANCELLED by the rider", call("GET", "rider", f"status/{waiting}", rider)[1]["cancelReason"], "RIDER_CANCELLED")
+wait_for("cancelling frees the driver", lambda: current_ride(near), 204)
+check("cancelling twice is refused", call("POST", "rider", f"cancel/{waiting}", rider)[0], 409)
+check("cancelling a completed ride is refused", call("POST", "rider", f"cancel/{first}", rider)[0], 409)
+
+quick = request_ride(rider, lat=AWAY)
+check("rider cancels straight after requesting", call("POST", "rider", f"cancel/{quick}", rider)[0], 200)
+pair = {request_ride(rider, lat=AWAY), request_ride(rider, lat=AWAY)}
+for count in ("first", "second"):
+    # Also proves the driver was not left holding the cancelled ride
+    wait_for(f"one driver serves two waiting rides: {count} offered",
+             lambda: current_ride(near) in [(ride, "MATCHED") for ride in pair], True)
+    served = current_ride(near)[0]
+    pair.remove(served)
+    check("near driver accepts", call("POST", "driver", "accept-ride", near)[0], 200)
+    check("near driver finishes", call("POST", "driver", "ride-finished", near)[0], 200)
+    wait_for("rider sees COMPLETED", lambda: ride_status(served), "COMPLETED")
+check("cancelled ride stays CANCELLED", ride_status(quick), "CANCELLED")
+
+if args.check_expiry:
+    wait_for("ride is cancelled when no driver turns up", lambda: ride_status(abandoned), "CANCELLED")
+    check("the reason is given", call("GET", "rider", f"status/{abandoned}", rider)[1]["cancelReason"], "NO_DRIVER_AVAILABLE")
 print(f"\nAll checks passed ({RUN})")

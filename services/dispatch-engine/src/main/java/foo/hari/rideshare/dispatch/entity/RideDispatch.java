@@ -41,6 +41,9 @@ public class RideDispatch {
     @Enumerated(EnumType.STRING)
     private DispatchStatus status; // SEARCHING, MATCHED, EXPIRED
 
+    /** When the current search began; restarts if a driver declines. */
+    private LocalDateTime searchStartedAt;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

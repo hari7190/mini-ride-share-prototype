@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigInteger;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,4 +19,8 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Driver d where d.driverId = :driverId")
     Optional<Driver> findForUpdate(@Param("driverId") UUID driverId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Driver d where d.currentTripId = :tripId")
+    Optional<Driver> findByTripForUpdate(@Param("tripId") BigInteger tripId);
 }

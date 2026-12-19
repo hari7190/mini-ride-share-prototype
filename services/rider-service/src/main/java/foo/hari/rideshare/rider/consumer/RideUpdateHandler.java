@@ -1,5 +1,6 @@
 package foo.hari.rideshare.rider.consumer;
 
+import foo.hari.rideshare.rider.dto.RideExpiredEventDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import foo.hari.rideshare.rider.dto.DriverAssignedEventDTO;
 import foo.hari.rideshare.rider.dto.RideAcceptedEventDTO;
@@ -57,6 +58,15 @@ public class RideUpdateHandler {
             riderService.markCompleted(event.tripId(), event.driverId());
         } catch (Exception e) {
             log.error("Failed to process ride completed message payload={}", payload, e);
+        }
+    }
+
+    @KafkaListener(topics = "${app.kafka.topics.ride-expired}")
+    public void onRideExpired(String payload) {
+        try {
+            riderService.markExpired(objectMapper.readValue(payload, RideExpiredEventDTO.class).tripId());
+        } catch (Exception e) {
+            log.error("Failed to process ride expired message payload={}", payload, e);
         }
     }
 }

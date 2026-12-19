@@ -1,5 +1,10 @@
 package foo.hari.rideshare.rider.service;
 
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import java.time.LocalDateTime;
+import foo.hari.rideshare.rider.entity.CancelReason;
+import foo.hari.rideshare.rider.dto.RideCancelledEvent;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 import foo.hari.rideshare.rider.dto.RideStatusDTO;
@@ -48,6 +53,15 @@ public class RiderService {
 
     @Value("${app.kafka.events.ride-requested.version}")
     private String rideRequestedEventVersion;
+
+    @Value("${app.kafka.topics.ride-cancelled}")
+    private String rideCancelledTopic;
+
+    @Value("${app.kafka.events.ride-cancelled.type}")
+    private String rideCancelledEventType;
+
+    @Value("${app.kafka.events.ride-cancelled.version}")
+    private String rideCancelledEventVersion;
 
     //create createRideRequest method
     public Ride createRideRequest(RideRequestDTO rideRequestDTO, String riderIdSubject) {
@@ -101,7 +115,21 @@ public class RiderService {
     /** Empty when the ride does not exist or belongs to another rider. */
     public Optional<RideStatusDTO> getRideStatus(Long rideId, String riderId) {
         return rideRepository.findByIdAndRiderId(rideId, UUID.fromString(riderId))
-                .map(ride -> new RideStatusDTO(ride.getId(), ride.getStatus(), ride.getDriverId()));
+                .map(ride -> new RideStatusDTO(ride.getId(), ride.getStatus(), ride.getDriverId(), ride.getCancelReason()));
+    }
+
+    /** Cancels one of the rider's own rides at any point before it is completed. */
+    @Transactional
+    public void cancelRide(Long rideId, String riderId) {
+        Ride ride = rideRepository.findForUpdate(rideId)
+                .filter(r -> UUID.fromString(riderId).equals(r.getRiderId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ride not found"));
+        if (ride.getStatus() == RideStatus.COMPLETED || ride.getStatus() == RideStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ride is already " + ride.getStatus());
+        }
+        ride.setCancelReason(CancelReason.RIDER_CANCELLED);
+        update(ride, RideStatus.CANCELLED, ride.getDriverId());
+        publishCancelled(ride);
     }
 
     // Ride events come from different Kafka topics, so they can arrive out of order.
@@ -112,6 +140,7 @@ public class RiderService {
         Ride ride = lockRide(rideId);
         if (ride.getStatus() != RideStatus.PENDING && ride.getStatus() != RideStatus.MATCHED) {
             log.info("Ignoring match for rideId={} in status={}", rideId, ride.getStatus());
+            releaseDriverIfCancelled(ride);
             return;
         }
         update(ride, RideStatus.MATCHED, UUID.fromString(driverId));
@@ -133,6 +162,7 @@ public class RiderService {
         Ride ride = lockRide(rideId);
         if (ride.getStatus() == RideStatus.COMPLETED || ride.getStatus() == RideStatus.CANCELLED) {
             log.info("Ignoring accept for rideId={} in status={}", rideId, ride.getStatus());
+            releaseDriverIfCancelled(ride);
             return;
         }
         update(ride, RideStatus.ACCEPTED, UUID.fromString(driverId));
@@ -140,7 +170,45 @@ public class RiderService {
 
     @Transactional
     public void markCompleted(Long rideId, String driverId) {
-        update(lockRide(rideId), RideStatus.COMPLETED, UUID.fromString(driverId));
+        Ride ride = lockRide(rideId);
+        ride.setCancelReason(null); // the driver finished before hearing about a late cancellation
+        update(ride, RideStatus.COMPLETED, UUID.fromString(driverId));
+    }
+
+    /** Dispatch gave up looking for a driver. */
+    @Transactional
+    public void markExpired(Long rideId) {
+        Ride ride = lockRide(rideId);
+        // MATCHED is possible when the last driver's decline has not been handled here yet
+        if (ride.getStatus() != RideStatus.PENDING && ride.getStatus() != RideStatus.MATCHED) {
+            log.info("Ignoring expiry for rideId={} in status={}", rideId, ride.getStatus());
+            return;
+        }
+        ride.setCancelReason(CancelReason.NO_DRIVER_AVAILABLE);
+        update(ride, RideStatus.CANCELLED, null);
+    }
+
+    /** A driver was given this ride around the time it was cancelled; repeat the news so they are freed. */
+    private void releaseDriverIfCancelled(Ride ride) {
+        if (ride.getStatus() == RideStatus.CANCELLED) {
+            publishCancelled(ride);
+        }
+    }
+
+    private void publishCancelled(Ride ride) {
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(
+                    new RideCancelledEvent(ride.getId(), ride.getRiderId().toString(), LocalDateTime.now()));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Could not serialize ride cancelled event", e);
+        }
+        kafkaTemplate.send(MessageBuilder.withPayload(payload)
+                .setHeader(KafkaHeaders.TOPIC, rideCancelledTopic)
+                .setHeader(KafkaHeaders.KEY, ride.getId().toString())
+                .setHeader("eventType", rideCancelledEventType)
+                .setHeader("eventVersion", rideCancelledEventVersion)
+                .build());
     }
 
     private Ride lockRide(Long rideId) {

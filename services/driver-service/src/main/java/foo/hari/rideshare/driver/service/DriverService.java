@@ -1,5 +1,6 @@
 package foo.hari.rideshare.driver.service;
 
+import foo.hari.rideshare.driver.dto.RideCancelledEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import foo.hari.rideshare.driver.dto.RideAcceptedEvent;
@@ -103,7 +104,7 @@ public class DriverService {
         }
 
         releaseDriver(driver);
-        publishDeclined(rideDTO.rideId(), driverId);
+        publishDeclined(rideDTO.rideId(), driverId, RideStatus.DECLINED);
         return "decline-confirmed";
     }
 
@@ -134,7 +135,7 @@ public class DriverService {
             // Two rides can pick the same driver before the first marks them BUSY. Keep the
             // first ride and hand this one back so dispatch finds someone else.
             log.info("driverId={} is busy with tripId={}, handing back tripId={}", event.driverId(), driver.getCurrentTripId(), tripId);
-            publishDeclined(tripId, event.driverId());
+            publishDeclined(tripId, event.driverId(), RideStatus.DRIVER_BUSY);
             return;
         }
 
@@ -142,6 +143,15 @@ public class DriverService {
         driver.setCurrentTripId(tripId);
         driver.setCurrentTripStatus(RideStatus.MATCHED);
         driverRepository.save(driver);
+    }
+
+    /** Frees the driver holding the ride, if any. */
+    @Transactional
+    public void handleRideCancelled(RideCancelledEvent event) {
+        driverRepository.findByTripForUpdate(BigInteger.valueOf(event.tripId())).ifPresent(driver -> {
+            log.info("tripId={} was cancelled, releasing driverId={}", event.tripId(), driver.getDriverId());
+            releaseDriver(driver);
+        });
     }
 
     public void handleUserCreated(UserCreatedEvent event) {
@@ -193,10 +203,10 @@ public class DriverService {
         return UUID.fromString(driverId);
     }
 
-    private void publishDeclined(BigInteger tripId, String driverId) {
+    private void publishDeclined(BigInteger tripId, String driverId, RideStatus reason) {
         LocalDateTime now = LocalDateTime.now();
         publish(driverDeclinedTopic, driverDeclinedEventType, driverDeclinedEventVersion, tripId.longValue(),
-                new RideDeclinedEvent(tripId, driverId, RideStatus.DECLINED, now, now));
+                new RideDeclinedEvent(tripId, driverId, reason, now, now));
     }
 
     private void publish(String topic, String eventType, String eventVersion, Long tripId, Object event) {

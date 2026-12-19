@@ -1,5 +1,7 @@
 package foo.hari.rideshare.driver.service;
 
+import foo.hari.rideshare.driver.dto.RideDeclinedEvent;
+import foo.hari.rideshare.driver.dto.RideCancelledEvent;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.function.Executable;
@@ -34,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -105,6 +108,8 @@ class DriverServiceTest {
 
         assertDriver(driver, DriverStatus.BUSY, 7, RideStatus.ACCEPTED);
         assertPublished("driverDeclined", "42");
+        verify(objectMapper).writeValueAsString(
+                argThat(event -> ((RideDeclinedEvent) event).status() == RideStatus.DRIVER_BUSY));
     }
 
     @Test
@@ -193,6 +198,26 @@ class DriverServiceTest {
                 Driver.builder().driverId(DRIVER_ID).status(DriverStatus.ONLINE).build()));
 
         assertTrue(driverService.fetchRide(DRIVER_ID.toString()).isEmpty());
+    }
+
+    @Test
+    void handleRideCancelled_freesTheDriver() {
+        Driver driver = Driver.builder().driverId(DRIVER_ID).status(DriverStatus.BUSY)
+                .currentTripId(BigInteger.valueOf(42)).currentTripStatus(RideStatus.ACCEPTED).build();
+        when(driverRepository.findByTripForUpdate(BigInteger.valueOf(42))).thenReturn(Optional.of(driver));
+
+        driverService.handleRideCancelled(new RideCancelledEvent(42L, "rider-1", null));
+
+        assertDriver(driver, DriverStatus.ONLINE, null, null);
+    }
+
+    @Test
+    void handleRideCancelled_whenNobodyHoldsTheRide_doesNothing() {
+        when(driverRepository.findByTripForUpdate(BigInteger.valueOf(42))).thenReturn(Optional.empty());
+
+        driverService.handleRideCancelled(new RideCancelledEvent(42L, "rider-1", null));
+
+        verify(driverRepository, never()).save(any());
     }
 
     private Driver givenDriver(DriverStatus status, Integer tripId, RideStatus tripStatus) {

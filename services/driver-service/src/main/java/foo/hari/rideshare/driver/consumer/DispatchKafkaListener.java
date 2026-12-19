@@ -1,5 +1,6 @@
 package foo.hari.rideshare.driver.consumer;
 
+import foo.hari.rideshare.driver.dto.RideCancelledEvent;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +34,15 @@ public class DispatchKafkaListener {
             driverService.handleUserCreated(event);
         } catch (Exception e) {
             log.error("Failed to process user created message payload={}", payload, e);
+        }
+    }
+
+    @KafkaListener(topics = "${app.kafka.topics.ride-cancelled}")
+    public void onRideCancelled(String payload) {
+        try {
+            driverService.handleRideCancelled(objectMapper.readValue(payload, RideCancelledEvent.class));
+        } catch (Exception e) {
+            log.error("Failed to process ride cancelled message payload={}", payload, e);
         }
     }
 }

@@ -606,6 +606,87 @@
         "description": "Completes the accepted ride and frees the driver. 409 when no ride is accepted."
       },
       "response": []
+    },
+    {
+      "name": "16. Request Another Ride (Rider)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "const rideId = Number(pm.response.text());",
+              "pm.test('Ride ID returned', function () {",
+              "    pm.expect(rideId).to.be.a('number');",
+              "    pm.expect(Number.isNaN(rideId)).to.eql(false);",
+              "});",
+              "pm.collectionVariables.set('lastRideId', String(rideId));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{riderToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pickupLocation\": \"{{pickupLocation}}\",\n  \"destination\": \"{{destination}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/rider/request",
+        "description": "POST /api/rider/request — `RideRequestDTO`; uses `pickupLocation` and `destination` (longitude,latitude)."
+      },
+      "response": []
+    },
+    {
+      "name": "17. Cancel Ride (Rider)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{riderToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/rider/cancel/{{lastRideId}}",
+        "description": "Cancels one of the rider's own rides and frees the driver. 409 once it is completed or already cancelled."
+      },
+      "response": []
     }
   ]
 }

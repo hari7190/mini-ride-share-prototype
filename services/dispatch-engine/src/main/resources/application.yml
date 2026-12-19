@@ -16,6 +16,9 @@ spring:
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  sql:
+    init:
+      mode: always # runs schema.sql before Hibernate updates the tables
   jpa:
     hibernate:
       ddl-auto: update
@@ -30,6 +33,8 @@ app:
       ride-requests: ride-requests.v1
       ride-dispatch: driver-assigned.v1
       driver-declined: driver-declined.v1
+      ride-cancelled: ride-cancelled.v1
+      ride-expired: ride-expired.v1
     events:
       ride-requested:
         type: foo.hari.rideshare.dispatch.dto.RideRequestedEvent
@@ -37,6 +42,13 @@ app:
       ride-dispatch:
         type: foo.hari.rideshare.dispatch.dto.RideDispatchEvent
         version: 1.0.0
+      ride-expired:
+        type: foo.hari.rideshare.dispatch.dto.RideExpiredEvent
+        version: 1.0.0
+  dispatch:
+    max-pickup-distance-meters: 20000
+    retry-interval-ms: 5000
+    search-timeout-seconds: 300
 
 jwt:
   secret: ${JWT_SECRET}

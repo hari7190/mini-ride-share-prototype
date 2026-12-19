@@ -43,5 +43,9 @@ public class Ride {
     @JdbcTypeCode(SqlTypes.UUID)
     @Column(name = "driver_id", columnDefinition = "uuid")
     private UUID driverId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_reason")
+    private CancelReason cancelReason;
     
 }

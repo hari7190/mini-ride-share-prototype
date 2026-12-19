@@ -32,7 +32,12 @@ app:
       ride-declined: driver-declined.v1
       ride-accepted: ride-accepted.v1
       ride-completed: ride-completed.v1
+      ride-cancelled: ride-cancelled.v1
+      ride-expired: ride-expired.v1
     events:
+      ride-cancelled:
+        type: foo.hari.rideshare.rider.dto.RideCancelledEvent
+        version: 1.0.0
       ride-requested:
         type: foo.hari.rideshare.rider.dto.RideRequestedEventDTO
         version: "1"

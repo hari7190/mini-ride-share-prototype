@@ -57,6 +57,12 @@ class RideUpdateHandlerTest {
     }
 
     @Test
+    void onRideExpired_marksExpired() {
+        handler.onRideExpired("{\"tripId\":42,\"riderId\":\"r\",\"expiredAt\":" + AT + "}");
+        verify(riderService).markExpired(42L);
+    }
+
+    @Test
     void invalidPayload_isLoggedAndSkipped() {
         assertDoesNotThrow(() -> handler.onDriverAssigned("not-json"));
         verifyNoInteractions(riderService);

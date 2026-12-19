@@ -1,5 +1,6 @@
 package foo.hari.rideshare.dispatch.repository;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -16,14 +17,18 @@ import java.util.Optional;
 public class DriverLocationQueryRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final double maxDistanceMeters;
 
-    public DriverLocationQueryRepository(JdbcTemplate jdbcTemplate) {
+    public DriverLocationQueryRepository(
+            JdbcTemplate jdbcTemplate,
+            @Value("${app.dispatch.max-pickup-distance-meters}") double maxDistanceMeters) {
         this.jdbcTemplate = jdbcTemplate;
+        this.maxDistanceMeters = maxDistanceMeters;
     }
 
     /**
      * Picks the driver closest to the pickup point using PostGIS geography distance (meters).
-     * Only considers rows with a non-null {@code current_location}.
+     * Only considers online drivers with a known location within the maximum pickup distance.
      *
      * @param longitude degrees (WGS-84)
      * @param latitude  degrees (WGS-84)
@@ -37,6 +42,10 @@ public class DriverLocationQueryRepository {
             FROM driver_locations
             INNER JOIN drivers ON driver_locations.driver_id = drivers.driver_id
             WHERE current_location IS NOT NULL AND drivers.status = 'ONLINE' %s
+              AND ST_DWithin(
+                current_location::geography,
+                ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
+                ?)
             ORDER BY ST_Distance(
                 current_location::geography,
                 ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography
@@ -45,8 +54,8 @@ public class DriverLocationQueryRepository {
             """.formatted(exclusion);
 
         List<Object> args = new ArrayList<>(excludedDriverIds);
-        args.add(longitude);
-        args.add(latitude);
+        Collections.addAll(args, longitude, latitude, maxDistanceMeters); // WHERE
+        Collections.addAll(args, longitude, latitude); // ORDER BY
         List<String> ids = jdbcTemplate.query(
             sql,
             (rs, rowNum) -> rs.getString("driver_id"),
