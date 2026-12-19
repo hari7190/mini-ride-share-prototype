@@ -50,19 +50,24 @@ spec:
       containers:
         - name: rider-service
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
-            - containerPort: 8080
+            - containerPort: 8081
           env:
-            - name: MYSQL_PASSWORD
+            - name: POSTGRES_HOST
+              value: {{ .Values.postgres.host | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: mysql-pass-secret 
-                  key: password
-            - name: MYSQL_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: mysql-user-name
+                  name: postgres-user-secret
                   key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-pass-secret
+                  key: password
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
@@ -70,7 +75,22 @@ spec:
                   key: secret
             - name: JAVA_OPTS
               value: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m" # optimzing memory usage
-            - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mysql://{{  .Values.env.MYSQL_HOST}}:{{ .Values.env.MYSQL_PORT }}/{{ .Values.env.MYSQL_DATABASE }}"
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: {{ .Values.kafka.bootstrapServers }} # TODO: make this dynamic
+          # The JVM needs ~20s to boot; allow up to 150s before liveness takes over
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 10
