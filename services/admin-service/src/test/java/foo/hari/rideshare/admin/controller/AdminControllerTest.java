@@ -1,9 +1,9 @@
-package foo.hari.rideshare.rider.controller;
+package foo.hari.rideshare.admin.controller;
 
-import foo.hari.rideshare.rider.config.SecurityConfig;
-import foo.hari.rideshare.rider.dto.AdminOverview.ActivityRow;
-import foo.hari.rideshare.rider.dto.AdminOverview.Counts;
-import foo.hari.rideshare.rider.repository.AdminQueryRepository;
+import foo.hari.rideshare.admin.config.SecurityConfig;
+import foo.hari.rideshare.admin.dto.AdminOverview.ActivityRow;
+import foo.hari.rideshare.admin.dto.AdminOverview.Counts;
+import foo.hari.rideshare.admin.repository.AdminQueryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,7 +24,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminController.class)
@@ -41,7 +43,7 @@ class AdminControllerTest {
     private AdminQueryRepository queries;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/rider/admin/overview", "/api/rider/admin/rides/7/activity"})
+    @ValueSource(strings = {"/api/admin/overview", "/api/admin/rides/7/activity"})
     void nonAdmin_isForbiddenAndNothingIsRead(String path) throws Exception {
         when(queries.isAdmin(USER_ID)).thenReturn(false);
 
@@ -54,7 +56,7 @@ class AdminControllerTest {
 
     @Test
     void withoutToken_isUnauthorized() throws Exception {
-        mockMvc.perform(get("/api/rider/admin/overview")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/overview")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -64,10 +66,17 @@ class AdminControllerTest {
         when(queries.activity(anyInt())).thenReturn(List.of(new ActivityRow(
                 1L, OffsetDateTime.parse("2026-12-19T22:00:00Z"), "RIDE_REQUESTED", 7L, "alice", null)));
 
-        mockMvc.perform(get("/api/rider/admin/overview").with(jwt().jwt(j -> j.subject(USER_ID.toString()))))
+        mockMvc.perform(get("/api/admin/overview").with(jwt().jwt(j -> j.subject(USER_ID.toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.counts.driversOnline").value(3))
                 .andExpect(jsonPath("$.activity[0].rider").value("alice"))
                 .andExpect(jsonPath("$.activity[0].occurredAt").value("2026-12-19T22:00:00Z"));
+    }
+
+    @Test
+    void dashboardPage_isServedWithoutSigningIn() throws Exception {
+        mockMvc.perform(get("/admin")).andExpect(redirectedUrl("/admin/"));
+        mockMvc.perform(get("/admin/")).andExpect(status().isOk()).andExpect(forwardedUrl("/admin/index.html"));
+        mockMvc.perform(get("/admin/index.html")).andExpect(status().isOk());
     }
 }

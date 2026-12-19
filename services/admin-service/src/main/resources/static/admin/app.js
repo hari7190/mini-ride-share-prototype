@@ -1,13 +1,10 @@
 "use strict";
 
 const REFRESH_MS = 2000;
-// Used when the page is opened as a file; otherwise the API is expected at the page's own address
-const CLUSTER = "http://192.168.2.203";
 
 const $ = (id) => document.getElementById(id);
 
 let token = sessionStorage.getItem("token");
-let server = localStorage.getItem("server") || (location.protocol === "file:" ? CLUSTER : location.origin);
 let selectedRide = null; // ride id whose history fills the activity panel
 let latest = null;
 let session = 0; // goes up on sign-in and sign-out, so that late responses can be ignored
@@ -25,16 +22,16 @@ class ApiError extends Error {
 async function api(path, options = {}) {
   let response;
   try {
-    response = await fetch(server + path, { signal: AbortSignal.timeout(10000), ...options });
+    response = await fetch(path, { signal: AbortSignal.timeout(10000), ...options });
   } catch {
-    throw new ApiError(0, `Can't reach ${server}`);
+    throw new ApiError(0, `Can't reach ${location.origin}`);
   }
   if (!response.ok) throw new ApiError(response.status, `The server answered with an error (${response.status})`);
   return response.json();
 }
 
 const adminApi = (path) =>
-  api(`/api/rider/admin/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  api(`/api/admin/${path}`, { headers: { Authorization: `Bearer ${token}` } });
 
 // ---------- Rendering ----------
 
@@ -166,7 +163,7 @@ async function refresh() {
     if (startedIn !== session) return;
     render(overview);
     if (ride === selectedRide) renderActivity(history ?? overview.activity);
-    $("connection").textContent = `Live from ${server}`;
+    $("connection").textContent = "Live";
     $("connection").className = "";
   } catch (error) {
     if (startedIn !== session) return;
@@ -207,7 +204,6 @@ $("sign-in-form").addEventListener("submit", async (event) => {
   const button = event.submitter ?? event.target.querySelector("button");
   button.disabled = true;
   $("sign-in-error").textContent = "";
-  server = $("server").value.trim().replace(/\/+$/, "");
   try {
     ({ token } = await api("/api/auth/login", {
       method: "POST",
@@ -216,7 +212,6 @@ $("sign-in-form").addEventListener("submit", async (event) => {
     }));
     await adminApi("overview"); // also checks that this is an admin
     sessionStorage.setItem("token", token);
-    localStorage.setItem("server", server);
     $("password").value = "";
     session++;
     showDashboard(true);
@@ -239,6 +234,5 @@ $("dashboard").addEventListener("click", (event) => {
   if (ride) selectRide(Number(ride.dataset.ride));
 });
 
-$("server").value = server;
 showDashboard(!!token);
 if (token) refresh();

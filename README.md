@@ -43,6 +43,9 @@ You can think of it as a “real-world-ish” demo project that proves I can des
 ## Github Actions
 ![Github Actions](docs/images/github-actions-build.png)
 
+## Admin Dashboard
+![Admin Dashboard](docs/images/admin-dashboard.png)
+
 ---
 
 ## Technical Details
@@ -56,6 +59,7 @@ You can think of it as a “real-world-ish” demo project that proves I can des
 - driver-service
 - dispatch-engine
 - location-tracker
+- admin-service
 - common-dto
 
 ### K8s related setup
@@ -83,7 +87,7 @@ Create an admin account once (needs `kubectl` access, as the public API cannot c
 
 > python3 simulation/create_admin.py \<username>
 
-Open `userinterface/index.html` and sign in to see drivers, riders, ride requests and live activity. Then start some traffic in two terminals, and stop either one with Ctrl-C:
+Open `http://<ingress-ip>/admin` and sign in to see drivers, riders, ride requests and live activity. Then start some traffic in two terminals, and stop either one with Ctrl-C:
 
 > python3 simulation/drivers.py --count 5
 >

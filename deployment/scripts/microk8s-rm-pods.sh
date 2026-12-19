@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Delete pods whose container images match the five mini-ride-share app images.
+# Delete pods whose container images match the mini-ride-share app images.
 # With Deployments, pods are recreated (useful after cache-busting image pulls).
 
 set -eu
@@ -8,7 +8,7 @@ KUBECTL="${KUBECTL:-kubectl}"
 # Match fragment as it appears in image refs (Helm uses this repository name).
 IMAGE_MATCH="${IMAGE_MATCH:-mini-ride-share-platform}"
 
-SERVICES="auth-service dispatch-engine driver-service location-tracker rider-service"
+SERVICES="admin-service auth-service dispatch-engine driver-service location-tracker rider-service"
 # Optional: restrict to one namespace, e.g. export NAMESPACE=default
 NS_FLAG="${NAMESPACE:+-n ${NAMESPACE}}"
 

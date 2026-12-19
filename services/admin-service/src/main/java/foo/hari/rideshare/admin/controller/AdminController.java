@@ -1,7 +1,7 @@
-package foo.hari.rideshare.rider.controller;
+package foo.hari.rideshare.admin.controller;
 
-import foo.hari.rideshare.rider.dto.AdminOverview;
-import foo.hari.rideshare.rider.repository.AdminQueryRepository;
+import foo.hari.rideshare.admin.dto.AdminOverview;
+import foo.hari.rideshare.admin.repository.AdminQueryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /** Read-only view of the whole platform for the admin dashboard. */
 @RestController
-@RequestMapping("/api/rider/admin")
+@RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class AdminController {
 

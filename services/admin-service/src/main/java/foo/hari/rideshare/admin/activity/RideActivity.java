@@ -1,4 +1,4 @@
-package foo.hari.rideshare.rider.activity;
+package foo.hari.rideshare.admin.activity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

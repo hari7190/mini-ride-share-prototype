@@ -1,10 +1,10 @@
-package foo.hari.rideshare.rider.repository;
+package foo.hari.rideshare.admin.repository;
 
-import foo.hari.rideshare.rider.dto.AdminOverview.ActivityRow;
-import foo.hari.rideshare.rider.dto.AdminOverview.Counts;
-import foo.hari.rideshare.rider.dto.AdminOverview.DriverRow;
-import foo.hari.rideshare.rider.dto.AdminOverview.RideRow;
-import foo.hari.rideshare.rider.dto.AdminOverview.RiderRow;
+import foo.hari.rideshare.admin.dto.AdminOverview.ActivityRow;
+import foo.hari.rideshare.admin.dto.AdminOverview.Counts;
+import foo.hari.rideshare.admin.dto.AdminOverview.DriverRow;
+import foo.hari.rideshare.admin.dto.AdminOverview.RideRow;
+import foo.hari.rideshare.admin.dto.AdminOverview.RiderRow;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Read-only queries for the admin dashboard. They also read {@code users}, {@code drivers} and
- * {@code driver_locations}, which belong to the other services but share this database.
+ * Read-only queries for the admin dashboard. Apart from {@code ride_activity}, the tables
+ * belong to the other services, which share this database.
  */
 @Repository
 @RequiredArgsConstructor

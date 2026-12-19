@@ -1,4 +1,4 @@
-package foo.hari.rideshare.rider.activity;
+package foo.hari.rideshare.admin.activity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.consumer.ConsumerRecord;

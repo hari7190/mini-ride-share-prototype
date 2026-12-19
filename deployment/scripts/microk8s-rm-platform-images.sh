@@ -11,7 +11,7 @@ set -eu
 IMAGE_REPO="${IMAGE_REPO:-docker.io/dockerprogram/mini-ride-share-platform}"
 
 # Directory names under services/ (must match Helm image tags: <name>-latest)
-SERVICES="auth-service dispatch-engine driver-service location-tracker rider-service"
+SERVICES="admin-service auth-service dispatch-engine driver-service location-tracker rider-service"
 
 for name in $SERVICES; do
   tag="${name}-latest"

@@ -170,5 +170,5 @@ check("near driver goes offline", call("POST", "driver", "go-offline", near)[0],
 check("far driver goes offline", call("POST", "driver", "go-offline", far)[0], 200)
 check("nobody can register as an admin", call("POST", "auth", "register", body={
     "username": f"{RUN}-admin", "password": PASSWORD, "role": "ADMIN"})[0] == 200, False)
-check("riders cannot see admin data", call("GET", "rider", "admin/overview", rider)[0], 403)
+check("riders cannot see admin data", call("GET", "admin", "overview", rider)[0], 403)
 print(f"\nAll checks passed ({RUN})")

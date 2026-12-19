@@ -1,4 +1,4 @@
-package foo.hari.rideshare.rider.activity;
+package foo.hari.rideshare.admin.activity;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -46,7 +46,7 @@ public class RideActivityRecorder {
                 rideExpired, ActivityType.RIDE_EXPIRED);
     }
 
-    @KafkaListener(groupId = "${app.kafka.activity-group-id}", topics = {
+    @KafkaListener(topics = {
             "${app.kafka.topics.user-created}",
             "${app.kafka.topics.ride-requests}",
             "${app.kafka.topics.driver-assigned}",

@@ -1,4 +1,4 @@
-package foo.hari.rideshare.rider.activity;
+package foo.hari.rideshare.admin.activity;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;

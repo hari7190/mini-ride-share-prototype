@@ -1,0 +1,74 @@
+server:
+  port: 8085
+  tomcat:
+    use-relative-redirects: true # the ingress listens on a different port
+
+spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true # browsers check for a new dashboard after each release
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:5432/${POSTGRES_DB:rideshare}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: admin-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+
+app:
+  kafka:
+    topics:
+      user-created: user-created.v1
+      ride-requests: ride-requests.v1
+      driver-assigned: driver-assigned.v1
+      ride-declined: driver-declined.v1
+      ride-accepted: ride-accepted.v1
+      ride-completed: ride-completed.v1
+      ride-cancelled: ride-cancelled.v1
+      ride-expired: ride-expired.v1
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000 # 24 hours in milliseconds
+
+info:
+  app:
+    name: admin-service
+    description: Admin Service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    metrics:
+      access: read_only
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true

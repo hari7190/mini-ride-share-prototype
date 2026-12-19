@@ -1,4 +1,4 @@
-package foo.hari.rideshare.rider.dto;
+package foo.hari.rideshare.admin.dto;
 
 import java.time.OffsetDateTime;
 import java.util.List;

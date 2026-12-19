@@ -26,10 +26,7 @@ spring:
 
 app:
   kafka:
-    # Separate group, so the activity log gets its own copy of every event
-    activity-group-id: rider-service-activity
     topics:
-      user-created: user-created.v1
       ride-requests: ride-requests.v1
       driver-assigned: driver-assigned.v1
       ride-declined: driver-declined.v1
