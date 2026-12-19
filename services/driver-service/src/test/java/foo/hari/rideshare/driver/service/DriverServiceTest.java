@@ -86,6 +86,7 @@ class DriverServiceTest {
 
         verify(driverRepository).save(driverCaptor.capture());
         assertEquals(DriverStatus.BUSY, driverCaptor.getValue().getStatus());
+        assertEquals(java.math.BigInteger.valueOf(42), driverCaptor.getValue().getCurrentTripId());
 
         verify(kafkaTemplate).send(messageCaptor.capture());
         Message<String> message = messageCaptor.getValue();
@@ -154,6 +155,17 @@ class DriverServiceTest {
         assertEquals(NEW_USER_ID, created.getDriverId());
         assertEquals("alice", created.getName());
         assertEquals(DriverStatus.ONLINE, created.getStatus());
+    }
+
+    @Test
+    void handleUserCreated_whenUserIsRider_doesNotCreateDriver() {
+        LocalDateTime now = LocalDateTime.of(2026, 5, 17, 12, 0);
+
+        driverService.handleUserCreated(
+                new UserCreatedEvent(NEW_USER_ID.toString(), "rita", "RIDER", now, now));
+
+        verify(driverRepository, never()).findById(any());
+        verify(driverRepository, never()).save(any());
     }
 
     private RideDispatchEvent sampleDispatchEvent() {

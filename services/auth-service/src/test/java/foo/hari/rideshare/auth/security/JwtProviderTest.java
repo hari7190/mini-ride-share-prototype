@@ -45,4 +45,17 @@ class JwtProviderTest {
         assertEquals(USER_ID.toString(), claims.getSubject());
     }
 
+    @Test
+    void generateToken_usesHs256EvenForLongSecrets() {
+        String longSecret = "x".repeat(64);
+        ReflectionTestUtils.setField(jwtProvider, "jwtSecret", longSecret);
+
+        String algorithm = Jwts.parser()
+                .verifyWith(Keys.hmacShaKeyFor(longSecret.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseSignedClaims(jwtProvider.generateToken(USER_ID))
+                .getHeader()
+                .getAlgorithm();
+        assertEquals("HS256", algorithm);
+    }
 }

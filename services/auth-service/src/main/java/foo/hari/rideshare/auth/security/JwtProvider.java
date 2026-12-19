@@ -28,7 +28,9 @@ public class JwtProvider {
                 .subject(userId.toString())
                 .issuedAt(now)
                 .expiration(expiryDate)
-                .signWith(key)
+                // Pin HS256: the resource servers only accept it, and jjwt would
+                // otherwise pick HS384/HS512 for longer secrets
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 }

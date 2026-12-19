@@ -14,6 +14,7 @@ import foo.hari.rideshare.driver.entity.DriverStatus;
 import foo.hari.rideshare.driver.entity.RideStatus;
 import foo.hari.rideshare.driver.dto.RideAcceptedEvent;
 import foo.hari.rideshare.driver.dto.RideDeclinedEvent;
+import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -97,8 +98,9 @@ public class DriverService {
         Driver driver = driverRepository.findById(parseDriverId(event.driverId()))
                 .orElseThrow(() -> new RuntimeException("Driver not found"));
 
-        // 2. Set status to BUSY
+        // 2. Set status to BUSY and remember the assigned trip
         driver.setStatus(DriverStatus.BUSY);
+        driver.setCurrentTripId(BigInteger.valueOf(event.tripId()));
 
         // 3. Persist change
         driverRepository.save(driver);
@@ -112,6 +114,12 @@ public class DriverService {
     public void handleUserCreated(UserCreatedEvent event) {
         log.info("Handling user created event: userId={} username={} role={}", event.userId(), event.username(), event.role());
 
+        // user-created is published for every role; only drivers belong in this service
+        if (!"DRIVER".equals(event.role())) {
+            log.info("Ignoring user created event for non-driver userId={} role={}", event.userId(), event.role());
+            return;
+        }
+
         // 1. Find driver in DB if not found, create a new driver
         UUID userId = parseDriverId(event.userId());
         driverRepository.findById(userId)
@@ -124,7 +132,7 @@ public class DriverService {
                                 .build()
                 ));
 
-        log.info("Driver status updated to AVAILABLE for driverId={}", userId);
+        log.info("Driver registered for driverId={}", userId);
     }
 
     private static UUID parseDriverId(String driverId) {

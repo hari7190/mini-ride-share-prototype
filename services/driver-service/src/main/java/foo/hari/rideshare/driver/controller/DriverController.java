@@ -13,7 +13,11 @@ import foo.hari.rideshare.driver.service.DriverService;
 @RequestMapping("/api/driver")
 public class DriverController {
 
-    DriverService driverService = new DriverService();
+    private final DriverService driverService;
+
+    public DriverController(DriverService driverService) {
+        this.driverService = driverService;
+    }
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health(@AuthenticationPrincipal Jwt jwt) {
