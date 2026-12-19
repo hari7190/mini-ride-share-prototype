@@ -10,7 +10,7 @@ Services on separate ports (local runs) can be overridden one by one:
         --service locationtracker=http://localhost:8084
 
 Each run registers three new users named e2e-<run id>-*. They are left in the database,
-with the drivers online at a random spot in the South Pacific.
+with the drivers offline.
 """
 import argparse
 import json
@@ -165,4 +165,10 @@ check("cancelled ride stays CANCELLED", ride_status(quick), "CANCELLED")
 if args.check_expiry:
     wait_for("ride is cancelled when no driver turns up", lambda: ride_status(abandoned), "CANCELLED")
     check("the reason is given", call("GET", "rider", f"status/{abandoned}", rider)[1]["cancelReason"], "NO_DRIVER_AVAILABLE")
+
+check("near driver goes offline", call("POST", "driver", "go-offline", near)[0], 200)
+check("far driver goes offline", call("POST", "driver", "go-offline", far)[0], 200)
+check("nobody can register as an admin", call("POST", "auth", "register", body={
+    "username": f"{RUN}-admin", "password": PASSWORD, "role": "ADMIN"})[0] == 200, False)
+check("riders cannot see admin data", call("GET", "rider", "admin/overview", rider)[0], 403)
 print(f"\nAll checks passed ({RUN})")

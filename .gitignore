@@ -44,3 +44,7 @@ terraform.rc
 *.tfvars.json
 application-local.yml
 .DS_Store
+
+# Simulated accounts
+simulation/.accounts-*.json
+__pycache__/

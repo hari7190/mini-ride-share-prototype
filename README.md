@@ -77,6 +77,18 @@ Things to automate
  >
  > kubectl patch svc ingress-nginx-controller -n ingress-nginx -p '{"spec": {"type": "LoadBalancer"}}'
 
+## Admin dashboard and simulation
+
+Create an admin account once (needs `kubectl` access, as the public API cannot create admins):
+
+> python3 simulation/create_admin.py \<username>
+
+Open `userinterface/index.html` and sign in to see drivers, riders, ride requests and live activity. Then start some traffic in two terminals, and stop either one with Ctrl-C:
+
+> python3 simulation/drivers.py --count 5
+>
+> python3 simulation/riders.py --count 3
+
 ## Debugging
 
 Notes on troubleshooting this setup: [Debugging](docs/Debugging.md).

@@ -2,76 +2,68 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mini Ride Share</title>
-  <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Ride Share admin</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app" class="layout">
-    <section class="panel panel--auth" aria-label="Authentication">
-      <h1 class="panel__title">Account</h1>
-      <div id="session-banner" class="session-banner is-hidden" role="status" aria-live="polite"></div>
-      <form id="register-form" class="form" novalidate>
-        <div class="form__row">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" autocomplete="username" required />
-        </div>
-        <div class="form__row">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" autocomplete="current-password" required />
-        </div>
-        <div class="form__row">
-          <label for="role">Role</label>
-          <select id="role" name="role">
-            <option value="RIDER">Rider</option>
-            <option value="DRIVER">Driver</option>
-            <option value="ADMIN">Admin</option>
+  <main id="sign-in" class="sign-in">
+    <form id="sign-in-form" class="panel">
+      <h1>Mini Ride Share admin</h1>
+      <label>Username <input id="username" autocomplete="username" required /></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+      <label>Server <input id="server" type="url" required /></label>
+      <button type="submit">Sign in</button>
+      <p id="sign-in-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="dashboard" hidden>
+    <header>
+      <h1>Mini Ride Share admin</h1>
+      <p id="connection" role="status"></p>
+      <button type="button" id="sign-out" class="secondary">Sign out</button>
+    </header>
+    <dl id="counts" class="counts"></dl>
+    <div class="grid">
+      <section class="panel rides">
+        <div class="panel-head">
+          <h2>Ride requests</h2>
+          <select id="ride-filter" aria-label="Show rides">
+            <option value="all">All</option>
+            <option value="open">In progress</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
           </select>
         </div>
-        <div class="form__actions">
-          <button type="submit" id="register-btn" class="ui-button ui-widget ui-corner-all">Register</button>
-          <button type="button" id="signin-btn" class="ui-button ui-widget ui-corner-all ui-button-secondary">Sign in</button>
+        <div class="scroll"><table>
+          <thead><tr><th>Ride</th><th>Status</th><th>Rider</th><th>Driver</th><th>Pickup</th><th>Destination</th><th>Requested</th></tr></thead>
+          <tbody id="rides"></tbody>
+        </table></div>
+      </section>
+      <section class="panel activity">
+        <div class="panel-head">
+          <h2 id="activity-title">Activity</h2>
+          <button type="button" id="all-activity" class="secondary" hidden>Show all</button>
         </div>
-      </form>
-      <button type="button" id="logout-btn" class="logout-btn is-hidden ui-button ui-widget ui-corner-all">Log out</button>
-      <p id="auth-status" class="status" role="status" aria-live="polite"></p>
-    </section>
-    <section class="panel panel--rides" aria-label="Request a ride">
-      <h2 class="panel__title">Request a ride</h2>
-      <p class="hint">Locations use <code>longitude,latitude</code> (WGS84), matching <code>RideRequestDTO</code> in rider-service.</p>
-      <form id="ride-form" class="form" novalidate>
-        <div class="form__row">
-          <label for="pickup-location">Pickup</label>
-          <input type="text" id="pickup-location" name="pickupLocation" required
-            spellcheck="false"
-            placeholder="-79.3869, 43.6425"
-            value="-79.3869,43.6425"
-            title="CN Tower area" />
-          <span class="field-hint">Default: CN Tower</span>
-        </div>
-        <div class="form__row">
-          <label for="destination-location">Destination</label>
-          <input type="text" id="destination-location" name="destination" required
-            spellcheck="false"
-            placeholder="-79.3806, 43.6452"
-            value="-79.3806,43.6452" />
-          <span class="field-hint">Example: Union Station</span>
-        </div>
-        <button type="submit" id="request-ride-btn" class="ui-button ui-widget ui-corner-all">Request ride</button>
-      </form>
-      <p id="ride-status" class="status" role="status" aria-live="polite"></p>
-      <div class="config-block">
-        <label class="config-label" for="api-base-auth">Auth service base URL</label>
-        <input type="url" id="api-base-auth" class="api-base" value="http://localhost:8080" autocomplete="off" />
-        <label class="config-label" for="api-base-rider">Rider service base URL</label>
-        <input type="url" id="api-base-rider" class="api-base" value="http://localhost:8081" autocomplete="off" />
-      </div>
-    </section>
+        <ol id="activity" class="scroll"></ol>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Drivers</h2></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Driver</th><th>Status</th><th>Ride</th><th>Location</th><th>Last seen</th><th class="number">Completed</th></tr></thead>
+          <tbody id="drivers"></tbody>
+        </table></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Riders</h2></div>
+        <div class="scroll"><table>
+          <thead><tr><th>Rider</th><th>Current ride</th><th class="number">Rides</th><th class="number">Completed</th><th class="number">Cancelled</th></tr></thead>
+          <tbody id="riders"></tbody>
+        </table></div>
+      </section>
+    </div>
   </div>
-
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-  <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js" integrity="sha256-lSjKY0/srUM9BE3dPm+c4fBo1dky2v27Gdjm2uoZaL0=" crossorigin="anonymous"></script>
   <script src="app.js"></script>
 </body>
 </html>
