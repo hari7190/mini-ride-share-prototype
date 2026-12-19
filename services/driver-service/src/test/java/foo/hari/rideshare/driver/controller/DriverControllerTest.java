@@ -13,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigInteger;
+import java.util.Optional;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -37,12 +38,20 @@ class DriverControllerTest {
     @Test
     void fetchRides_usesInjectedService() throws Exception {
         when(driverService.fetchRide(DRIVER_ID))
-                .thenReturn(new RideDTO(BigInteger.valueOf(42), RideStatus.MATCHED));
+                .thenReturn(Optional.of(new RideDTO(BigInteger.valueOf(42), RideStatus.MATCHED)));
 
         mockMvc.perform(get("/api/driver/ride-request").with(jwt().jwt(j -> j.subject(DRIVER_ID))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rideId").value(42))
                 .andExpect(jsonPath("$.status").value("MATCHED"));
+    }
+
+    @Test
+    void fetchRides_whenNoRide_isNoContent() throws Exception {
+        when(driverService.fetchRide(DRIVER_ID)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/driver/ride-request").with(jwt().jwt(j -> j.subject(DRIVER_ID))))
+                .andExpect(status().isNoContent());
     }
 
     @Test

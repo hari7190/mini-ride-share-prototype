@@ -1,101 +1,70 @@
 package foo.hari.rideshare.rider.consumer;
 
-import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import foo.hari.rideshare.rider.dto.DriverAssignedEventDTO;
-import foo.hari.rideshare.rider.entity.Ride;
-import foo.hari.rideshare.rider.entity.RideStatus;
-import foo.hari.rideshare.rider.repository.RideRepository;
+import foo.hari.rideshare.rider.service.RiderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+/** Payloads are written out as the other services send them, so a contract change shows up here. */
 @ExtendWith(MockitoExtension.class)
 class RideUpdateHandlerTest {
 
-    @Mock
-    private ObjectMapper objectMapper;
+    private static final String DRIVER = "550e8400-e29b-41d4-a716-446655440009";
+    private static final String AT = "[2026,5,17,12,0]";
 
     @Mock
-    private RideRepository rideRepository;
+    private RiderService riderService;
 
-    @Captor
-    private ArgumentCaptor<Ride> tripCaptor;
-
-    private RideUpdateHandler rideUpdateHandler;
-
-    private ObjectMapper realObjectMapper;
+    private RideUpdateHandler handler;
 
     @BeforeEach
     void setUp() {
-        rideUpdateHandler = new RideUpdateHandler(objectMapper);
-        ReflectionTestUtils.setField(rideUpdateHandler, "rideRepository", rideRepository);
-        realObjectMapper = new ObjectMapper();
-        realObjectMapper.findAndRegisterModules();
+        handler = new RideUpdateHandler(new ObjectMapper().findAndRegisterModules(), riderService);
     }
 
     @Test
-    void onDriverAssigned_updatesTripStatusToAccepted() throws Exception {
-        String payload = realObjectMapper.writeValueAsString(sampleEvent(99L));
-        Ride trip = new Ride();
-        trip.setId(99L);
-        trip.setStatus(RideStatus.PENDING);
-        when(objectMapper.readValue(payload, DriverAssignedEventDTO.class)).thenReturn(sampleEvent(99L));
-        when(rideRepository.findById(99L)).thenReturn(Optional.of(trip));
-        when(rideRepository.save(any(Ride.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        rideUpdateHandler.onDriverAssigned(payload);
-
-        verify(rideRepository).save(tripCaptor.capture());
-        assertEquals(RideStatus.MATCHED, tripCaptor.getValue().getStatus());
+    void onDriverAssigned_marksMatched() {
+        handler.onDriverAssigned("{\"tripId\":42,\"riderId\":\"r\",\"driverId\":\"" + DRIVER
+                + "\",\"pickupLocation\":\"-79.38,43.65\",\"destination\":\"-79.40,43.70\",\"createdAt\":" + AT + ",\"updatedAt\":" + AT + "}");
+        verify(riderService).markMatched(42L, DRIVER);
     }
 
     @Test
-    void onDriverAssigned_whenTripNotFound_doesNotSave() throws Exception {
-        String payload = realObjectMapper.writeValueAsString(sampleEvent(404L));
-        when(objectMapper.readValue(payload, DriverAssignedEventDTO.class)).thenReturn(sampleEvent(404L));
-        when(rideRepository.findById(404L)).thenReturn(Optional.empty());
-
-        rideUpdateHandler.onDriverAssigned(payload);
-
-        verify(rideRepository, never()).save(any());
+    void onRideDeclined_marksDeclined() {
+        handler.onRideDeclined("{\"tripId\":42,\"driverId\":\"" + DRIVER
+                + "\",\"status\":\"DECLINED\",\"declinedAt\":" + AT + ",\"occurredAt\":" + AT + "}");
+        verify(riderService).markDeclined(42L, DRIVER);
     }
 
     @Test
-    void onDriverAssigned_whenPayloadInvalid_doesNotSave() throws Exception {
-        String payload = "not-json";
-        when(objectMapper.readValue(payload, DriverAssignedEventDTO.class))
-                .thenThrow(new JsonParseException(null, "bad json"));
-
-        rideUpdateHandler.onDriverAssigned(payload);
-
-        verify(rideRepository, never()).save(any());
+    void onRideAccepted_marksAccepted() {
+        handler.onRideAccepted("{\"tripId\":42,\"driverId\":\"" + DRIVER + "\",\"acceptedAt\":" + AT + "}");
+        verify(riderService).markAccepted(42L, DRIVER);
     }
 
-    private DriverAssignedEventDTO sampleEvent(Long tripId) {
-        LocalDateTime now = LocalDateTime.of(2026, 5, 17, 12, 0);
-        return new DriverAssignedEventDTO(
-                tripId,
-                "rider-1",
-                "driver-9",
-                "-79.38,43.65",
-                "-79.40,43.70",
-                now,
-                now
-        );
+    @Test
+    void onRideCompleted_marksCompleted() {
+        handler.onRideCompleted("{\"tripId\":42,\"driverId\":\"" + DRIVER + "\",\"completedAt\":" + AT + "}");
+        verify(riderService).markCompleted(42L, DRIVER);
+    }
+
+    @Test
+    void invalidPayload_isLoggedAndSkipped() {
+        assertDoesNotThrow(() -> handler.onDriverAssigned("not-json"));
+        verifyNoInteractions(riderService);
+    }
+
+    @Test
+    void failedUpdate_doesNotStopTheListener() {
+        doThrow(new IllegalStateException("Ride not found")).when(riderService).markCompleted(42L, DRIVER);
+        assertDoesNotThrow(() -> handler.onRideCompleted("{\"tripId\":42,\"driverId\":\"" + DRIVER + "\"}"));
     }
 }

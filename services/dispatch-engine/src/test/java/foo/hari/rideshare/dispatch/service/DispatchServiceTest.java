@@ -1,5 +1,6 @@
 package foo.hari.rideshare.dispatch.service;
 
+import foo.hari.rideshare.dispatch.dto.RideDeclinedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import foo.hari.rideshare.dispatch.dto.RideDispatchEvent;
@@ -24,12 +25,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -67,7 +72,7 @@ class DispatchServiceTest {
         ReflectionTestUtils.setField(dispatchService, "rideDispatchEventVersion", "1.0.0");
 
         savedStatuses = new ArrayList<>();
-        when(rideDispatchRepository.save(any(RideDispatch.class))).thenAnswer(invocation -> {
+        lenient().when(rideDispatchRepository.save(any(RideDispatch.class))).thenAnswer(invocation -> {
             RideDispatch rideDispatch = invocation.getArgument(0);
             savedStatuses.add(rideDispatch.getStatus());
             if (rideDispatch.getId() == null) {
@@ -80,7 +85,7 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenDriverFound_marksMatchedAndPublishesEvent() throws Exception {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6)).thenReturn(Optional.of("driver123"));
+        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
         when(objectMapper.writeValueAsString(any(RideDispatchEvent.class))).thenReturn("{\"ok\":true}");
 
         dispatchService.handleRideRequested(event);
@@ -102,7 +107,7 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenNoDriverFound_marksFailedAndDoesNotPublish() {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6)).thenReturn(Optional.empty());
+        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
 
         dispatchService.handleRideRequested(event);
 
@@ -117,7 +122,7 @@ class DispatchServiceTest {
 
         dispatchService.handleRideRequested(event);
 
-        verify(driverLocationQueryRepository, never()).findNearestDriverId(any(Double.class), any(Double.class));
+        verify(driverLocationQueryRepository, never()).findNearestDriverId(anyDouble(), anyDouble(), any());
         verify(rideDispatchRepository, org.mockito.Mockito.times(2)).save(rideDispatchCaptor.capture());
         assertEquals(List.of(DispatchStatus.SEARCHING, DispatchStatus.FAILED), savedStatuses);
         verify(kafkaTemplate, never()).send(any(Message.class));
@@ -126,12 +131,63 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenSerializationFails_throwsIllegalStateException() throws Exception {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6)).thenReturn(Optional.of("driver123"));
+        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
         doThrow(new JsonProcessingException("boom") { }).when(objectMapper).writeValueAsString(any(RideDispatchEvent.class));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> dispatchService.handleRideRequested(event));
         assertTrue(ex.getMessage().contains("Could not serialize ride dispatch event"));
         verify(kafkaTemplate, never()).send(any(Message.class));
+    }
+
+    @Test
+    void handleRideDeclined_offersRideToNextDriver() throws Exception {
+        RideDispatch dispatch = givenMatchedDispatch("driver123");
+        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
+            .thenReturn(Optional.of("driver456"));
+        when(objectMapper.writeValueAsString(any(RideDispatchEvent.class))).thenReturn("{}");
+
+        dispatchService.handleRideDeclined(declinedBy("driver123"));
+
+        assertEquals("driver456", dispatch.getDriverId());
+        assertEquals(Set.of("driver123"), dispatch.getDeclinedDriverIds());
+        assertEquals(List.of(DispatchStatus.SEARCHING, DispatchStatus.MATCHED), savedStatuses);
+        verify(kafkaTemplate).send(any(Message.class));
+    }
+
+    @Test
+    void handleRideDeclined_whenNobodyIsLeft_marksFailed() {
+        RideDispatch dispatch = givenMatchedDispatch("driver123");
+        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
+            .thenReturn(Optional.empty());
+
+        dispatchService.handleRideDeclined(declinedBy("driver123"));
+
+        assertNull(dispatch.getDriverId());
+        assertEquals(DispatchStatus.FAILED, dispatch.getStatus());
+        verify(kafkaTemplate, never()).send(any(Message.class));
+    }
+
+    @Test
+    void handleRideDeclined_fromDriverWhoNoLongerHoldsTheRide_isIgnored() {
+        RideDispatch dispatch = givenMatchedDispatch("driver456");
+
+        dispatchService.handleRideDeclined(declinedBy("driver123"));
+
+        assertEquals("driver456", dispatch.getDriverId());
+        verify(rideDispatchRepository, never()).save(any());
+    }
+
+    private RideDispatch givenMatchedDispatch(String driverId) {
+        RideDispatch dispatch = RideDispatch.builder()
+            .id(1L).tripId(42L).riderId("user111").driverId(driverId)
+            .pickupLocation("79.1,43.6").destination("79.2,43.7")
+            .status(DispatchStatus.MATCHED).build();
+        when(rideDispatchRepository.findByTripId(42L)).thenReturn(Optional.of(dispatch));
+        return dispatch;
+    }
+
+    private static RideDeclinedEvent declinedBy(String driverId) {
+        return new RideDeclinedEvent(42L, driverId, "DECLINED", null, null);
     }
 
     private RideRequestedEvent sampleRideRequestedEvent(String pickupLocation) {

@@ -1,5 +1,6 @@
 package foo.hari.rideshare.dispatch.service;
 
+import foo.hari.rideshare.dispatch.dto.RideDeclinedEvent;
 import foo.hari.rideshare.dispatch.dto.RideRequestedEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import foo.hari.rideshare.dispatch.dto.RideDispatchEvent;
 import java.time.LocalDateTime;
+import java.util.Set;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.messaging.Message;
@@ -53,38 +55,48 @@ public class DispatchService {
             event.eventType(),
             event.eventVersion());
 
-        // 1. Create a new ride dispatch record
         RideDispatch rideDispatch = new RideDispatch();
         rideDispatch.setTripId(event.tripId());
         rideDispatch.setRiderId(event.riderId());
-        rideDispatch.setStatus(DispatchStatus.SEARCHING);
-            
-        rideDispatchRepository.save(rideDispatch);
-        log.info("Ride dispatch created for tripId={} riderId={}", event.tripId(), event.riderId());
-        
-        // Mock matching logic
-        String driverId = findMatchingDriver(event.pickupLocation(), event.destination());
-
-        // 2. Update the ride dispatch record with the driver id
-        if (driverId != null) {
-            rideDispatch.setDriverId(driverId);
-            rideDispatch.setStatus(DispatchStatus.MATCHED);
-            RideDispatch saved = rideDispatchRepository.save(rideDispatch);
-
-            log.info("Ride dispatch updated for tripId={} riderId={} driverId={}", event.tripId(), event.riderId(), driverId);
-
-            // 3. Publish a ride dispatch event
-            publishDriverAssignedEvent(event.tripId(), event.riderId(), driverId, event.pickupLocation(), event.destination(), saved);
-
-            log.info("Ride dispatch event published for tripId={} riderId={} driverId={}", event.tripId(), event.riderId(), driverId);
-        } else {
-            rideDispatch.setStatus(DispatchStatus.FAILED);
-            rideDispatchRepository.save(rideDispatch);
-            log.info("No matching driver found for tripId={} riderId={}", event.tripId(), event.riderId());
-        }
+        rideDispatch.setPickupLocation(event.pickupLocation());
+        rideDispatch.setDestination(event.destination());
+        assignNearestDriver(rideDispatch);
     }
 
-    private String findMatchingDriver(String pickupLocation, String destination) {
+    /** Offers a declined ride to the next nearest driver who has not already turned it down. */
+    public void handleRideDeclined(RideDeclinedEvent event) {
+        RideDispatch rideDispatch = rideDispatchRepository.findByTripId(event.tripId())
+            .orElseThrow(() -> new IllegalStateException("No dispatch found for tripId=" + event.tripId()));
+        if (rideDispatch.getStatus() != DispatchStatus.MATCHED || !event.driverId().equals(rideDispatch.getDriverId())) {
+            log.info("Ignoring stale decline: tripId={} driverId={}", event.tripId(), event.driverId());
+            return;
+        }
+        log.info("Re-dispatching tripId={} after decline by driverId={}", event.tripId(), event.driverId());
+        rideDispatch.getDeclinedDriverIds().add(event.driverId());
+        rideDispatch.setDriverId(null);
+        assignNearestDriver(rideDispatch);
+    }
+
+    private void assignNearestDriver(RideDispatch rideDispatch) {
+        rideDispatch.setStatus(DispatchStatus.SEARCHING);
+        rideDispatch = rideDispatchRepository.save(rideDispatch);
+
+        String driverId = findMatchingDriver(rideDispatch.getPickupLocation(), rideDispatch.getDestination(), rideDispatch.getDeclinedDriverIds());
+        if (driverId == null) {
+            rideDispatch.setStatus(DispatchStatus.FAILED);
+            rideDispatchRepository.save(rideDispatch);
+            log.info("No matching driver found for tripId={} riderId={}", rideDispatch.getTripId(), rideDispatch.getRiderId());
+            return;
+        }
+
+        rideDispatch.setDriverId(driverId);
+        rideDispatch.setStatus(DispatchStatus.MATCHED);
+        RideDispatch saved = rideDispatchRepository.save(rideDispatch);
+        publishDriverAssignedEvent(saved.getTripId(), saved.getRiderId(), driverId, saved.getPickupLocation(), saved.getDestination(), saved);
+        log.info("Ride dispatch event published for tripId={} riderId={} driverId={}", saved.getTripId(), saved.getRiderId(), driverId);
+    }
+
+    private String findMatchingDriver(String pickupLocation, String destination, Set<String> excludedDriverIds) {
         log.debug("Finding nearest driver to pickup={} destination={}", pickupLocation, destination);
         double longitude;
         double latitude;
@@ -101,7 +113,7 @@ public class DispatchService {
         }
 
         return driverLocationQueryRepository
-            .findNearestDriverId(longitude, latitude)
+            .findNearestDriverId(longitude, latitude, excludedDriverIds)
             .orElse(null);
     }
 

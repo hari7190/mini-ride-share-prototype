@@ -1,64 +1,82 @@
 package foo.hari.rideshare.rider.controller;
 
+import foo.hari.rideshare.rider.config.SecurityConfig;
+import foo.hari.rideshare.rider.dto.RideRequestDTO;
+import foo.hari.rideshare.rider.dto.RideStatusDTO;
+import foo.hari.rideshare.rider.entity.Ride;
+import foo.hari.rideshare.rider.entity.RideStatus;
 import foo.hari.rideshare.rider.service.RiderService;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
-@ExtendWith(MockitoExtension.class)
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(RiderController.class)
+@Import(SecurityConfig.class)
+@TestPropertySource(properties = "jwt.secret=test-only-secret-that-is-at-least-32-bytes")
 class RiderControllerTest {
 
-    @Mock
+    private static final String RIDER_ID = "550e8400-e29b-41d4-a716-446655440001";
+    private static final UUID DRIVER_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440009");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
     private RiderService riderService;
 
-    @InjectMocks
-    private RiderController riderController;
+    @Test
+    void requestRide_returnsCreatedWithRideId() throws Exception {
+        when(riderService.createRideRequest(any(RideRequestDTO.class), eq(RIDER_ID)))
+                .thenReturn(Ride.builder().id(7L).build());
 
-//    @Test
-//    void requestRide_returnsCreatedWithTripId() {
-//        RideRequestDTO dto = new RideRequestDTO();
-//        dto.setPickupLocation("-79.38,43.65");
-//        dto.setDestination("-79.40,43.70");
-//
-//        Trip saved = new Trip();
-//        saved.setId(7L);
-//        saved.setStatus(TripStatus.PENDING);
-//
-//        Jwt jwt = Jwt.withTokenValue("token")
-//                .header("alg", "none")
-//                .subject("rider-abc")
-//                .issuedAt(Instant.now())
-//                .expiresAt(Instant.now().plusSeconds(3600))
-//                .build();
-//
-//        when(riderService.createRideRequest(dto, "rider-abc")).thenReturn(saved);
-//
-//        ResponseEntity<?> response = riderController.requestRide(dto, jwt);
-//
-//        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-//        assertEquals(7L, response.getBody());
-//    }
+        mockMvc.perform(post("/api/rider/request")
+                        .with(jwt().jwt(j -> j.subject(RIDER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pickupLocation\":\"-79.38,43.65\",\"destination\":\"-79.40,43.70\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(content().string("7"));
+    }
 
-//    @Test
-//    void requestRide_whenServiceFails_returnsInternalServerError() {
-//        RideRequestDTO dto = new RideRequestDTO();
-//        Jwt jwt = Jwt.withTokenValue("token")
-//                .header("alg", "none")
-//                .subject("rider-abc")
-//                .issuedAt(Instant.now())
-//                .expiresAt(Instant.now().plusSeconds(3600))
-//                .build();
-//
-//        when(riderService.createRideRequest(dto, "rider-abc"))
-//                .thenThrow(new IllegalArgumentException("invalid location"));
-//
-//        ResponseEntity<?> response = riderController.requestRide(dto, jwt);
-//
-//        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-//        @SuppressWarnings("unchecked")
-//        Map<String, String> body = (Map<String, String>) response.getBody();
-//        assertEquals("Could not process ride request", body.get("error"));
-//        assertEquals("invalid location", body.get("message"));
-//    }
+    @Test
+    void getRideStatus_returnsOwnRide() throws Exception {
+        when(riderService.getRideStatus(7L, RIDER_ID))
+                .thenReturn(Optional.of(new RideStatusDTO(7L, RideStatus.ACCEPTED, DRIVER_ID)));
+
+        mockMvc.perform(get("/api/rider/status/7").with(jwt().jwt(j -> j.subject(RIDER_ID))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rideId").value(7))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.driverId").value(DRIVER_ID.toString()));
+    }
+
+    @Test
+    void getRideStatus_forUnknownOrForeignRide_isNotFound() throws Exception {
+        when(riderService.getRideStatus(8L, RIDER_ID)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/rider/status/8").with(jwt().jwt(j -> j.subject(RIDER_ID))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getRideStatus_withoutToken_isUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/rider/status/7")).andExpect(status().isUnauthorized());
+    }
 }

@@ -1,28 +1,33 @@
 package foo.hari.rideshare.driver.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import foo.hari.rideshare.driver.dto.RideAcceptedEvent;
+import foo.hari.rideshare.driver.dto.RideCompletedEvent;
 import foo.hari.rideshare.driver.dto.RideDTO;
+import foo.hari.rideshare.driver.dto.RideDeclinedEvent;
+import foo.hari.rideshare.driver.dto.RideDispatchEvent;
+import foo.hari.rideshare.driver.dto.UserCreatedEvent;
+import foo.hari.rideshare.driver.entity.Driver;
+import foo.hari.rideshare.driver.entity.DriverStatus;
+import foo.hari.rideshare.driver.entity.RideStatus;
+import foo.hari.rideshare.driver.repository.DriverRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.stereotype.Service;
-import foo.hari.rideshare.driver.dto.RideDispatchEvent;
-import foo.hari.rideshare.driver.entity.Driver;
-import foo.hari.rideshare.driver.repository.DriverRepository;
-import foo.hari.rideshare.driver.entity.DriverStatus;
-import foo.hari.rideshare.driver.entity.RideStatus;
-import foo.hari.rideshare.driver.dto.RideAcceptedEvent;
-import foo.hari.rideshare.driver.dto.RideDeclinedEvent;
-import java.math.BigInteger;
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
-import org.springframework.kafka.support.KafkaHeaders;
-import foo.hari.rideshare.driver.dto.UserCreatedEvent;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigInteger;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @Slf4j
@@ -30,7 +35,6 @@ public class DriverService {
 
     @Autowired
     private DriverRepository driverRepository;
-
 
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
@@ -56,59 +60,88 @@ public class DriverService {
     @Value("${app.kafka.events.driver-declined.version}")
     private String driverDeclinedEventVersion;
 
-    // fetch rides
-    public RideDTO fetchRide(String driverId) {
-        return new RideDTO(
-                driverRepository.findById(parseDriverId(driverId)).map(Driver::getCurrentTripId)
-                        .orElseThrow(() -> new RuntimeException("Driver not found")),
-                RideStatus.MATCHED);
+    @Value("${app.kafka.topics.ride-completed}")
+    private String rideCompletedTopic;
+
+    @Value("${app.kafka.events.ride-completed.type}")
+    private String rideCompletedEventType;
+
+    @Value("${app.kafka.events.ride-completed.version}")
+    private String rideCompletedEventVersion;
+
+    /** The driver's current ride, or empty when none is assigned. */
+    public Optional<RideDTO> fetchRide(String driverId) {
+        Driver driver = driverRepository.findById(parseDriverId(driverId))
+                .orElseThrow(DriverService::driverNotFound);
+        return Optional.ofNullable(driver.getCurrentTripId())
+                .map(tripId -> new RideDTO(tripId, driver.getCurrentTripStatus()));
     }
 
-    // accept ride
-    public String acceptRide(String driverId){
+    @Transactional
+    public String acceptRide(String driverId) {
+        Driver driver = lockDriver(driverId);
+        requireTripStatus(driver, RideStatus.MATCHED, "No ride is waiting to be accepted");
+
+        driver.setCurrentTripStatus(RideStatus.ACCEPTED);
+        driverRepository.save(driver);
+
+        Long tripId = driver.getCurrentTripId().longValue();
+        publish(rideAcceptedTopic, rideAcceptedEventType, rideAcceptedEventVersion, tripId,
+                new RideAcceptedEvent(tripId, driverId, LocalDateTime.now()));
         return "ride-confirmed";
     }
 
-    // decline ride
-    public String declineRide(String driverId, RideDTO rideDTO){
-        Driver driver = driverRepository.findById(parseDriverId(driverId))
-                .orElseThrow(() -> new RuntimeException("Driver not found"));
+    @Transactional
+    public String declineRide(String driverId, RideDTO rideDTO) {
         if (rideDTO == null || rideDTO.rideId() == null) {
-            throw new IllegalArgumentException("Ride payload is required");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "rideId is required");
+        }
+        Driver driver = lockDriver(driverId);
+        requireTripStatus(driver, RideStatus.MATCHED, "No ride is waiting to be declined");
+        if (!rideDTO.rideId().equals(driver.getCurrentTripId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This ride is not assigned to the driver");
         }
 
-        driver.setStatus(DriverStatus.AVAILABLE);
-        driver.setCurrentTripId(null);
-        driverRepository.save(driver);
-        publishDriverDeclinedEvent(driverId, rideDTO);
-
+        releaseDriver(driver);
+        publishDeclined(rideDTO.rideId(), driverId);
         return "decline-confirmed";
     }
 
-    // ride finished
-    public String rideFinish(String driverId){
+    @Transactional
+    public String rideFinish(String driverId) {
+        Driver driver = lockDriver(driverId);
+        requireTripStatus(driver, RideStatus.ACCEPTED, "No accepted ride to finish");
+
+        Long tripId = driver.getCurrentTripId().longValue();
+        releaseDriver(driver);
+        publish(rideCompletedTopic, rideCompletedEventType, rideCompletedEventVersion, tripId,
+                new RideCompletedEvent(tripId, driverId, LocalDateTime.now()));
         return "ride-finished";
     }
 
-    // handle events
+    @Transactional
     public void handleDriverAssigned(RideDispatchEvent event) {
         log.info("Handling driver assigned event: tripId={} riderId={} driverId={}", event.tripId(), event.riderId(), event.driverId());
 
-        // 1. Find driver in DB
-        Driver driver = driverRepository.findById(parseDriverId(event.driverId()))
-                .orElseThrow(() -> new RuntimeException("Driver not found"));
+        Driver driver = lockDriver(event.driverId());
+        BigInteger tripId = BigInteger.valueOf(event.tripId());
 
-        // 2. Set status to BUSY and remember the assigned trip
+        if (driver.getStatus() == DriverStatus.BUSY) {
+            if (tripId.equals(driver.getCurrentTripId())) {
+                log.info("Ignoring repeated assignment of tripId={} to driverId={}", tripId, event.driverId());
+                return;
+            }
+            // Two rides can pick the same driver before the first marks them BUSY. Keep the
+            // first ride and hand this one back so dispatch finds someone else.
+            log.info("driverId={} is busy with tripId={}, handing back tripId={}", event.driverId(), driver.getCurrentTripId(), tripId);
+            publishDeclined(tripId, event.driverId());
+            return;
+        }
+
         driver.setStatus(DriverStatus.BUSY);
-        driver.setCurrentTripId(BigInteger.valueOf(event.tripId()));
-
-        // 3. Persist change
+        driver.setCurrentTripId(tripId);
+        driver.setCurrentTripStatus(RideStatus.MATCHED);
         driverRepository.save(driver);
-        log.info("Driver status updated to BUSY for driverId={}", event.driverId());
-
-        // 4. Produce a 'TripAccepted' event (to let Rider Service know)
-        publishDriverAssignedEvent(event);
-
     }
 
     public void handleUserCreated(UserCreatedEvent event) {
@@ -120,7 +153,6 @@ public class DriverService {
             return;
         }
 
-        // 1. Find driver in DB if not found, create a new driver
         UUID userId = parseDriverId(event.userId());
         driverRepository.findById(userId)
                 .orElseGet(() -> driverRepository.save(
@@ -135,59 +167,52 @@ public class DriverService {
         log.info("Driver registered for driverId={}", userId);
     }
 
+    private Driver lockDriver(String driverId) {
+        return driverRepository.findForUpdate(parseDriverId(driverId))
+                .orElseThrow(DriverService::driverNotFound);
+    }
+
+    private void releaseDriver(Driver driver) {
+        driver.setStatus(DriverStatus.ONLINE);
+        driver.setCurrentTripId(null);
+        driver.setCurrentTripStatus(null);
+        driverRepository.save(driver);
+    }
+
+    private static void requireTripStatus(Driver driver, RideStatus expected, String message) {
+        if (driver.getCurrentTripId() == null || driver.getCurrentTripStatus() != expected) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
+        }
+    }
+
+    private static ResponseStatusException driverNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found");
+    }
+
     private static UUID parseDriverId(String driverId) {
         return UUID.fromString(driverId);
     }
 
-    private void publishDriverAssignedEvent(RideDispatchEvent event) {
-        RideAcceptedEvent rideAcceptedEvent = new RideAcceptedEvent(
-                event.tripId(),
-                event.riderId(),
-                event.driverId(),
-                event.pickupLocation(),
-                event.destination(),
-                LocalDateTime.now(),
-                LocalDateTime.now()
-        );
-        String payload;
-        try {
-            payload = objectMapper.writeValueAsString(rideAcceptedEvent);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not serialize ride accepted event", e);
-        }
-        Message<String> eventMessage = MessageBuilder.withPayload(payload)
-                .setHeader(KafkaHeaders.TOPIC, rideAcceptedTopic)
-                .setHeader(KafkaHeaders.KEY, rideAcceptedEvent.tripId().toString())
-                .setHeader("eventType", rideAcceptedEventType)
-                .setHeader("eventVersion", rideAcceptedEventVersion)
-                .build();
-        kafkaTemplate.send(eventMessage);
-        log.info("Ride accepted event sent for tripId={} riderId={} driverId={}", event.tripId(), event.riderId(), event.driverId());
+    private void publishDeclined(BigInteger tripId, String driverId) {
+        LocalDateTime now = LocalDateTime.now();
+        publish(driverDeclinedTopic, driverDeclinedEventType, driverDeclinedEventVersion, tripId.longValue(),
+                new RideDeclinedEvent(tripId, driverId, RideStatus.DECLINED, now, now));
     }
 
-    private void publishDriverDeclinedEvent(String driverId, RideDTO rideDTO) {
-        RideDeclinedEvent rideDeclinedEvent = new RideDeclinedEvent(
-                rideDTO.rideId(),
-                driverId,
-                RideStatus.DECLINED,
-                LocalDateTime.now(),
-                LocalDateTime.now()
-        );
+    private void publish(String topic, String eventType, String eventVersion, Long tripId, Object event) {
         String payload;
         try {
-            payload = objectMapper.writeValueAsString(rideDeclinedEvent);
+            payload = objectMapper.writeValueAsString(event);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not serialize ride declined event", e);
+            throw new IllegalStateException("Could not serialize " + event.getClass().getSimpleName(), e);
         }
-        Message<String> eventMessage = MessageBuilder.withPayload(payload)
-                .setHeader(KafkaHeaders.TOPIC, driverDeclinedTopic)
-                .setHeader(KafkaHeaders.KEY, rideDeclinedEvent.tripId().toString())
-                .setHeader("eventType", driverDeclinedEventType)
-                .setHeader("eventVersion", driverDeclinedEventVersion)
+        Message<String> message = MessageBuilder.withPayload(payload)
+                .setHeader(KafkaHeaders.TOPIC, topic)
+                .setHeader(KafkaHeaders.KEY, tripId.toString())
+                .setHeader("eventType", eventType)
+                .setHeader("eventVersion", eventVersion)
                 .build();
-        kafkaTemplate.send(eventMessage);
-        log.info("Driver declined event sent for tripId={} driverId={}", rideDeclinedEvent.tripId(), rideDeclinedEvent.driverId());
+        kafkaTemplate.send(message);
+        log.info("{} sent for tripId={}", event.getClass().getSimpleName(), tripId);
     }
-
-
 }

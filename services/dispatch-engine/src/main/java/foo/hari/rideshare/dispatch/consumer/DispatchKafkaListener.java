@@ -1,6 +1,7 @@
 package foo.hari.rideshare.dispatch.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import foo.hari.rideshare.dispatch.dto.RideDeclinedEvent;
 import foo.hari.rideshare.dispatch.dto.RideRequestedEvent;
 import foo.hari.rideshare.dispatch.service.DispatchService;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,15 @@ public class DispatchKafkaListener {
             dispatchService.handleRideRequested(event);
         } catch (Exception e) {
             log.error("Failed to process ride request message key={} payload={}", key, payload, e);
+        }
+    }
+
+    @KafkaListener(topics = "${app.kafka.topics.driver-declined}")
+    public void onRideDeclined(String payload) {
+        try {
+            dispatchService.handleRideDeclined(objectMapper.readValue(payload, RideDeclinedEvent.class));
+        } catch (Exception e) {
+            log.error("Failed to process ride declined message payload={}", payload, e);
         }
     }
 }

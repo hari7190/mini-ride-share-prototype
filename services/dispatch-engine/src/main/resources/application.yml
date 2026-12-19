@@ -29,6 +29,7 @@ app:
     topics:
       ride-requests: ride-requests.v1
       ride-dispatch: driver-assigned.v1
+      driver-declined: driver-declined.v1
     events:
       ride-requested:
         type: foo.hari.rideshare.dispatch.dto.RideRequestedEvent

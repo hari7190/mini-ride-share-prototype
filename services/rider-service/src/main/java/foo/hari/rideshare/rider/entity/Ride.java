@@ -38,5 +38,10 @@ public class Ride {
 
     @Enumerated(EnumType.STRING)
     private RideStatus status;
+
+    /** Driver currently holding the ride; null while it is waiting for a match. */
+    @JdbcTypeCode(SqlTypes.UUID)
+    @Column(name = "driver_id", columnDefinition = "uuid")
+    private UUID driverId;
     
 }

@@ -29,4 +29,8 @@ public class Driver {
     private String currentVehicle;
 
     private BigInteger currentTripId;
+
+    /** MATCHED until the driver accepts, then ACCEPTED. Null when there is no current trip. */
+    @Enumerated(EnumType.STRING)
+    private RideStatus currentTripStatus;
 }

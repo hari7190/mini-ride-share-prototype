@@ -2,6 +2,8 @@ package foo.hari.rideshare.dispatch.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,6 +26,17 @@ public class RideDispatch {
     private String riderId;
     
     private String driverId;
+
+    /** Kept from the original request so a declined ride can be matched again. */
+    private String pickupLocation;
+    private String destination;
+
+    /** Drivers who turned this ride down; they are not offered it again. */
+    @Builder.Default
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "ride_dispatch_declines", joinColumns = @JoinColumn(name = "ride_dispatch_id"))
+    @Column(name = "driver_id")
+    private Set<String> declinedDriverIds = new HashSet<>();
 
     @Enumerated(EnumType.STRING)
     private DispatchStatus status; // SEARCHING, MATCHED, EXPIRED

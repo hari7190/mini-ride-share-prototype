@@ -26,10 +26,12 @@ public class DriverController {
                 "subject", jwt.getSubject()));
     }
 
-    // Get available ride requests for the driver
+    // Get the ride assigned to the driver; 204 when there is none
     @GetMapping("/ride-request")
     public ResponseEntity<RideDTO> fetchRides(@AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok(driverService.fetchRide(jwt.getSubject()));
+        return driverService.fetchRide(jwt.getSubject())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     // Accept a ride request

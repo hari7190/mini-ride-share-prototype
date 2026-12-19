@@ -1,5 +1,6 @@
 package foo.hari.rideshare.rider.controller;
 
+import foo.hari.rideshare.rider.dto.RideStatusDTO;
 import foo.hari.rideshare.rider.dto.RideRequestDTO;
 import foo.hari.rideshare.rider.entity.Ride;
 import foo.hari.rideshare.rider.service.RiderService;
@@ -52,13 +53,12 @@ public class RiderController {
 
     /**
      * GET /api/rider/status/{id}
-     * Check the status of a specific trip
+     * Status of one of the caller's own rides; 404 for anyone else's.
      */
-    // @GetMapping("/status/{id}")
-    // public ResponseEntity<Trip> getTripStatus(@PathVariable Long id) {
-    //     // You would implement this method in your RiderService
-    //     return riderService.getTripById(id)
-    //             .map(ResponseEntity::ok)
-    //             .orElse(ResponseEntity.notFound().build());
-    // }
+    @GetMapping("/status/{id}")
+    public ResponseEntity<RideStatusDTO> getRideStatus(@PathVariable("id") Long id, @AuthenticationPrincipal Jwt jwt) {
+        return riderService.getRideStatus(id, jwt.getSubject())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
 }
