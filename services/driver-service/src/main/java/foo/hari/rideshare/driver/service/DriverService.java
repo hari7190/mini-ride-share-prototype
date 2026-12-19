@@ -121,6 +121,28 @@ public class DriverService {
     }
 
     @Transactional
+    public String goOnline(String driverId) {
+        Driver driver = lockDriver(driverId);
+        if (driver.getStatus() != DriverStatus.BUSY) {
+            driver.setStatus(DriverStatus.ONLINE);
+            driverRepository.save(driver);
+        }
+        return "online";
+    }
+
+    /** Stops the driver being offered rides. They must finish or decline a current ride first. */
+    @Transactional
+    public String goOffline(String driverId) {
+        Driver driver = lockDriver(driverId);
+        if (driver.getStatus() == DriverStatus.BUSY) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Finish or decline the current ride first");
+        }
+        driver.setStatus(DriverStatus.OFFLINE);
+        driverRepository.save(driver);
+        return "offline";
+    }
+
+    @Transactional
     public void handleDriverAssigned(RideDispatchEvent event) {
         log.info("Handling driver assigned event: tripId={} riderId={} driverId={}", event.tripId(), event.riderId(), event.driverId());
 
@@ -139,6 +161,11 @@ public class DriverService {
             return;
         }
 
+        if (driver.getStatus() == DriverStatus.OFFLINE) {
+            log.info("driverId={} went offline, handing back tripId={}", event.driverId(), tripId);
+            publishDeclined(tripId, event.driverId(), RideStatus.DRIVER_BUSY);
+            return;
+        }
         driver.setStatus(DriverStatus.BUSY);
         driver.setCurrentTripId(tripId);
         driver.setCurrentTripStatus(RideStatus.MATCHED);

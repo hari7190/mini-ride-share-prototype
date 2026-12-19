@@ -319,4 +319,44 @@ class DriverServiceTest {
         LocalDateTime now = LocalDateTime.of(2026, 5, 17, 12, 0);
         return new UserCreatedEvent(userId.toString(), "alice", "DRIVER", now, now);
     }
+
+    @Test
+    void handleDriverAssigned_whenOffline_handsTheRideBack() throws Exception {
+        Driver driver = givenDriver(DriverStatus.OFFLINE, null, null);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+
+        driverService.handleDriverAssigned(sampleDispatchEvent());
+
+        assertDriver(driver, DriverStatus.OFFLINE, null, null);
+        assertPublished("driverDeclined", "42");
+    }
+
+    @Test
+    void goOffline_stopsOffers_andGoOnlineResumesThem() {
+        Driver driver = givenDriver(DriverStatus.ONLINE, null, null);
+
+        driverService.goOffline(DRIVER_ID.toString());
+        assertDriver(driver, DriverStatus.OFFLINE, null, null);
+
+        driverService.goOnline(DRIVER_ID.toString());
+        assertDriver(driver, DriverStatus.ONLINE, null, null);
+    }
+
+    @Test
+    void goOffline_withARide_isRefused() {
+        Driver driver = givenDriver(DriverStatus.BUSY, 42, RideStatus.ACCEPTED);
+
+        assertThrows(ResponseStatusException.class, () -> driverService.goOffline(DRIVER_ID.toString()));
+
+        assertDriver(driver, DriverStatus.BUSY, 42, RideStatus.ACCEPTED);
+    }
+
+    @Test
+    void goOnline_withARide_keepsTheRide() {
+        Driver driver = givenDriver(DriverStatus.BUSY, 42, RideStatus.ACCEPTED);
+
+        driverService.goOnline(DRIVER_ID.toString());
+
+        assertDriver(driver, DriverStatus.BUSY, 42, RideStatus.ACCEPTED);
+    }
 }

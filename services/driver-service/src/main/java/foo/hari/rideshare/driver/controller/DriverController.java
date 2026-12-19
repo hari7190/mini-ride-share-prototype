@@ -51,5 +51,15 @@ public class DriverController {
     public ResponseEntity<String> rideFinish(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(driverService.rideFinish(jwt.getSubject()));
     }
-    
+
+    @PostMapping("/go-online")
+    public ResponseEntity<String> goOnline(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(driverService.goOnline(jwt.getSubject()));
+    }
+
+    // 409 while the driver has a ride
+    @PostMapping("/go-offline")
+    public ResponseEntity<String> goOffline(@AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(driverService.goOffline(jwt.getSubject()));
+    }
 }

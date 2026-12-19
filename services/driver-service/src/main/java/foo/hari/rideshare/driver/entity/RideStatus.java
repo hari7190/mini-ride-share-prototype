@@ -5,6 +5,6 @@ public enum RideStatus {
     ACCEPTED,
     DECLINED,
     FINISHED,
-    /** Event only: the driver was already on another ride when this one was assigned. */
+    /** Event only: the driver was on another ride or offline when this one was assigned. */
     DRIVER_BUSY
 }

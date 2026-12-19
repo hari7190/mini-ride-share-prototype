@@ -12,13 +12,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -74,4 +78,27 @@ class UserServiceTest {
         assertEquals("RIDER", event.role());
     }
 
+    @Test
+    void createUser_cannotCreateAnAdmin() {
+        User incoming = User.builder().username("mallory").password("x").role(User.Role.ADMIN).build();
+
+        assertThrows(ResponseStatusException.class, () -> userService.createUser(incoming));
+
+        verifyNoInteractions(userRepository, userCreatedKafkaProducer);
+    }
+
+    @Test
+    void createUser_ignoresASuppliedId_soItCannotOverwriteAnotherUser() {
+        User incoming = User.builder().id(USER_ID).username("mallory").password("x").role(User.Role.RIDER).build();
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            assertNull(saved.getId());
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        userService.createUser(incoming);
+
+        verify(userRepository).save(any(User.class));
+    }
 }
