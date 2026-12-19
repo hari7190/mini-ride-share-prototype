@@ -474,6 +474,138 @@
         "description": "POST /api/driver/decline-ride — body must match driver-service `RideDTO`."
       },
       "response": []
+    },
+    {
+      "name": "12. Current Ride (Driver 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{driver2Token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/driver/ride-request",
+        "description": "After driver 1 declines, the ride is offered to driver 2. Returns 204 while there is no ride; matching takes a moment."
+      },
+      "response": []
+    },
+    {
+      "name": "13. Accept Ride (Driver 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{driver2Token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/driver/accept-ride",
+        "description": "Accepts the offered ride. 409 when there is none waiting."
+      },
+      "response": []
+    },
+    {
+      "name": "14. Ride Status (Rider)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{riderToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/rider/status/{{lastRideId}}",
+        "description": "Status of one of the rider's own rides: PENDING, MATCHED, ACCEPTED or COMPLETED."
+      },
+      "response": []
+    },
+    {
+      "name": "15. Finish Ride (Driver 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{driver2Token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/driver/ride-finished",
+        "description": "Completes the accepted ride and frees the driver. 409 when no ride is accepted."
+      },
+      "response": []
     }
   ]
 }
