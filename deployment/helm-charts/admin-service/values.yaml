@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: admin-service-e661e1bcb0794a171066923c4c00619db8aef723
+  tag: admin-service-06005e2bb5b2d1ca05b252c40f9e7031fa438cc9
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
