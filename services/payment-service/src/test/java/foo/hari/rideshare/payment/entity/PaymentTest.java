@@ -4,6 +4,7 @@ import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.convert.MappingMongoConverter;
+import org.springframework.data.mongodb.core.convert.MongoCustomConversions;
 import org.springframework.data.mongodb.core.convert.NoOpDbRefResolver;
 import org.springframework.data.mongodb.core.mapping.MongoMappingContext;
 
@@ -16,8 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** Checks the shape of the MongoDB document, without a database. */
 class PaymentTest {
 
-    private final MappingMongoConverter converter =
-            new MappingMongoConverter(NoOpDbRefResolver.INSTANCE, new MongoMappingContext());
+    private final MappingMongoConverter converter = converter();
 
     @Test
     void isStoredWithReadableIdsAndExactAmounts() {
@@ -31,6 +31,16 @@ class PaymentTest {
         assertEquals(Decimal128.parse("1.37"),
                 stored.get("breakdown", Document.class).getList("taxes", Document.class).get(0).get("amount"));
         assertEquals(payment, converter.read(Payment.class, stored));
+    }
+
+    private static MappingMongoConverter converter() {
+        MongoCustomConversions conversions = new MongoCustomConversions(List.of());
+        MongoMappingContext context = new MongoMappingContext();
+        context.setSimpleTypeHolder(conversions.getSimpleTypeHolder());
+        MappingMongoConverter converter = new MappingMongoConverter(NoOpDbRefResolver.INSTANCE, context);
+        converter.setCustomConversions(conversions);
+        converter.afterPropertiesSet();
+        return converter;
     }
 
     private static Payment payment() {

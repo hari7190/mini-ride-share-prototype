@@ -6,9 +6,9 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>3.5.11</version> <!-- Use the stable Spring Boot 3 version -->
-        <relativePath/> 
+        <relativePath/>
     </parent>
-    
+
     <groupId>com.ride-share</groupId>
     <artifactId>payment-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>

@@ -4,7 +4,7 @@ metadata:
   name: payment-ingress
   annotations:
 spec:
-  ingressClassName: nginx 
+  ingressClassName: nginx
   rules:
   - http:
       paths:
@@ -23,7 +23,7 @@ metadata:
   namespace: dev
 spec:
   selector:
-    app: payment-service  
+    app: payment-service
   ports:
     - protocol: TCP
       port: 8086
