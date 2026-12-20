@@ -166,6 +166,11 @@ public class DriverService {
             publishDeclined(tripId, event.driverId(), RideStatus.DRIVER_BUSY);
             return;
         }
+        // The cancellation is on another topic, so it may have been handled already
+        if (driverRepository.findRideStatusForShare(event.tripId()).filter("CANCELLED"::equals).isPresent()) {
+            log.info("Ignoring assignment of cancelled tripId={} to driverId={}", tripId, event.driverId());
+            return;
+        }
         driver.setStatus(DriverStatus.BUSY);
         driver.setCurrentTripId(tripId);
         driver.setCurrentTripStatus(RideStatus.MATCHED);

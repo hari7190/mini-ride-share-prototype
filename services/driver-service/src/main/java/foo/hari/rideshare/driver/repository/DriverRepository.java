@@ -23,4 +23,11 @@ public interface DriverRepository extends JpaRepository<Driver, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Driver d where d.currentTripId = :tripId")
     Optional<Driver> findByTripForUpdate(@Param("tripId") BigInteger tripId);
+
+    /**
+     * Status of a ride in rider-service's table. The lock makes a cancellation wait until the
+     * caller's transaction ends, so a ride cannot be cancelled while it is being assigned.
+     */
+    @Query(nativeQuery = true, value = "SELECT status FROM rides WHERE id = :tripId FOR SHARE")
+    Optional<String> findRideStatusForShare(@Param("tripId") Long tripId);
 }

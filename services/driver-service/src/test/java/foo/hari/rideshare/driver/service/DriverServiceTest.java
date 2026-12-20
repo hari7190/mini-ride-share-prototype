@@ -90,6 +90,17 @@ class DriverServiceTest {
     }
 
     @Test
+    void handleDriverAssigned_whenRideWasAlreadyCancelled_keepsDriverFree() {
+        Driver driver = givenDriver(DriverStatus.ONLINE, null, null);
+        when(driverRepository.findRideStatusForShare(42L)).thenReturn(Optional.of("CANCELLED"));
+
+        driverService.handleDriverAssigned(sampleDispatchEvent());
+
+        assertDriver(driver, DriverStatus.ONLINE, null, null);
+        verify(driverRepository, never()).save(any());
+    }
+
+    @Test
     void handleDriverAssigned_whenRepeatedForSameTrip_keepsAcceptedStatus() {
         Driver driver = givenDriver(DriverStatus.BUSY, 42, RideStatus.ACCEPTED);
 
