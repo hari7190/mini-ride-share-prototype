@@ -4,7 +4,8 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline
 COPY src ./src
-RUN mvn clean package -DskipTests
+# Runs the tests too: a failure stops the build
+RUN mvn -B -ntp clean package
 
 # Stage 2: Run
 FROM eclipse-temurin:25-jre-alpine
