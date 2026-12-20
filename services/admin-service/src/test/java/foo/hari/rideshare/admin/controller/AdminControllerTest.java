@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -86,5 +87,15 @@ class AdminControllerTest {
         mockMvc.perform(get("/admin")).andExpect(redirectedUrl("/admin/"));
         mockMvc.perform(get("/admin/")).andExpect(status().isOk()).andExpect(forwardedUrl("/admin/index.html"));
         mockMvc.perform(get("/admin/index.html")).andExpect(status().isOk());
+    }
+
+    /** File dates in the image are the same in every release, so they must not decide this. */
+    @ParameterizedTest
+    @ValueSource(strings = {"index.html", "app.js", "styles.css"})
+    void browsersWithAnOldDashboard_getTheNewOne(String file) throws Exception {
+        mockMvc.perform(get("/admin/" + file).header("If-Modified-Since", "Fri, 01 Jan 2100 00:00:00 GMT"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Last-Modified"))
+                .andExpect(header().string("Cache-Control", "no-cache"));
     }
 }

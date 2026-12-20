@@ -98,6 +98,7 @@ The dashboard shows the fare and payment status of each ride, and the reason for
 | A driver stayed busy with a cancelled ride | The cancellation was handled just before the assignment, as they are on different topics | driver-service locks and checks the ride before taking it (`7219185`) |
 | payment-service retried forever without saying why | Failed attempts were not logged | Every failed attempt is logged with its cause |
 | "Remaining connection slots are reserved" in Postgres during testing | Each service keeps 10 connections, and Postgres allows 100 in total | payment-service uses at most 3. Roll services out a few at a time |
+| Browsers kept showing the old dashboard after a release | Files in every image have the same date, so the server answered "not changed" | admin-service no longer sends file dates |
 | One image build failed in `mvn dependency:go-offline` | Most likely a temporary download problem, as the same step passed elsewhere | Re-run the failed job |
 
 ## How it was tested
