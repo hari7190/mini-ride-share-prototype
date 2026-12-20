@@ -15,6 +15,7 @@ on:
   #     - 'services/driver-service/**'
   #     - 'services/location-tracker/**'
   #     - 'services/admin-service/**'
+  #     - 'services/payment-service/**'
   workflow_dispatch:
     inputs:
       auth:
@@ -47,6 +48,11 @@ on:
         type: boolean
         required: false
         default: false
+      payment:
+        description: "Build and push payment service"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   # Push: path filter only. workflow_dispatch: manual inputs only (paths ignored).
@@ -59,6 +65,7 @@ jobs:
       driver: ${{ steps.select.outputs.driver }}
       location_tracker: ${{ steps.select.outputs.location_tracker }}
       admin: ${{ steps.select.outputs.admin }}
+      payment: ${{ steps.select.outputs.payment }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -78,6 +85,8 @@ jobs:
               - 'services/location-tracker/**'
             admin:
               - 'services/admin-service/**'
+            payment:
+              - 'services/payment-service/**'
       - name: Select services to build
         id: select
         run: |
@@ -88,6 +97,7 @@ jobs:
             echo "driver=${{ inputs.driver }}" >> "$GITHUB_OUTPUT"
             echo "location_tracker=${{ inputs.location_tracker }}" >> "$GITHUB_OUTPUT"
             echo "admin=${{ inputs.admin }}" >> "$GITHUB_OUTPUT"
+            echo "payment=${{ inputs.payment }}" >> "$GITHUB_OUTPUT"
           else
             echo "auth=${{ steps.filter.outputs.auth }}" >> "$GITHUB_OUTPUT"
             echo "rider=${{ steps.filter.outputs.rider }}" >> "$GITHUB_OUTPUT"
@@ -95,6 +105,7 @@ jobs:
             echo "driver=${{ steps.filter.outputs.driver }}" >> "$GITHUB_OUTPUT"
             echo "location_tracker=${{ steps.filter.outputs.location_tracker }}" >> "$GITHUB_OUTPUT"
             echo "admin=${{ steps.filter.outputs.admin }}" >> "$GITHUB_OUTPUT"
+            echo "payment=${{ steps.filter.outputs.payment }}" >> "$GITHUB_OUTPUT"
           fi
 
   build-auth:
@@ -241,10 +252,34 @@ jobs:
             ${{ secrets.DOCKER_IMAGE_REPO }}:admin-service-latest
             ${{ secrets.DOCKER_IMAGE_REPO }}:admin-service-${{ github.sha }}
 
+  build-payment:
+    needs: changes
+    if: ${{ needs.changes.outputs.payment == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Build and Push Payment Service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/payment-service
+          push: true
+          cache-from: type=gha,scope=payment-service
+          cache-to: type=gha,mode=max,scope=payment-service
+          tags: |
+            ${{ secrets.DOCKER_IMAGE_REPO }}:payment-service-latest
+            ${{ secrets.DOCKER_IMAGE_REPO }}:payment-service-${{ github.sha }}
+
   # Commits the new image tags to main, which is what Argo CD deploys from.
   # Builds of other branches only publish images.
   update-image-tags:
-    needs: [build-auth, build-rider, build-dispatch, build-driver, build-location-tracker, build-admin]
+    needs: [build-auth, build-rider, build-dispatch, build-driver, build-location-tracker, build-admin, build-payment]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && contains(needs.*.result, 'success') }}
     runs-on: ubuntu-latest
     permissions:
@@ -261,6 +296,7 @@ jobs:
           DRIVER: ${{ needs.build-driver.result }}
           LOCATION_TRACKER: ${{ needs.build-location-tracker.result }}
           ADMIN: ${{ needs.build-admin.result }}
+          PAYMENT: ${{ needs.build-payment.result }}
         run: |
           built=()
           if [ "$AUTH" = success ]; then built+=(auth-service); fi
@@ -269,6 +305,7 @@ jobs:
           if [ "$DRIVER" = success ]; then built+=(driver-service); fi
           if [ "$LOCATION_TRACKER" = success ]; then built+=(location-tracker); fi
           if [ "$ADMIN" = success ]; then built+=(admin-service); fi
+          if [ "$PAYMENT" = success ]; then built+=(payment-service); fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

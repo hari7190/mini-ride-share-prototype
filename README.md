@@ -14,7 +14,8 @@ It covers the full flow:
 - wiring async events with Kafka, 
 - storing core data in Postgres with PostGIS,
 - write a location matching algorithm
-- using Redis for live driver locations that expire, and
+- using Redis for live driver locations that expire,
+- keeping payments as JSON documents in MongoDB, and
 - Finish with some Go components
 
 Then I deploy everything on **Kubernetes** and manage releases the **GitOps** way with ArgoCD on a **Bare-Metal cluster**. Also, I will be adding **Terraform** for provisioning clusters in *GCP* and *AWS* to deploy this app. 
@@ -60,6 +61,7 @@ You can think of it as a “real-world-ish” demo project that proves I can des
 - dispatch-engine
 - location-tracker
 - admin-service
+- payment-service
 - common-dto
 
 ### K8s related setup
@@ -92,6 +94,21 @@ Open `http://<ingress-ip>/admin` and sign in to see drivers, riders, ride reques
 > python3 simulation/drivers.py --count 5
 >
 > python3 simulation/riders.py --count 3
+
+## Payments
+
+When a ride finishes, payment-service works out the fare, saves it in MongoDB as `PENDING` and publishes `payment-pending.v1`. It does not charge anyone: that is for a later service, which should use the `paymentId` as its idempotency key because an event can arrive twice.
+
+| Setting | Default |
+|---|---|
+| `flatFare` | 3.00 |
+| `ratePerKm` | 1.50 |
+| `distanceFactor` (multiplies the straight-line distance) | 1.0 |
+| `driverSharePercent` (of the fare before tax) | 75 |
+| `taxes` (a list of `name` and `ratePercent`) | HST 13% |
+| `currency` | CAD |
+
+Change them under `payment` in `deployment/helm-charts/payment-service/values.yaml`. Riders can see their own payments at `GET /api/payment/{rideId}`, and admins can see all of them.
 
 ## Deploying a change
 

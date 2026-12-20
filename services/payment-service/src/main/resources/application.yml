@@ -1,0 +1,80 @@
+server:
+  port: 8086
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:5432/${POSTGRES_DB:rideshare}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 3 # only looks up rides, and all services share the server's connection limit
+
+  data:
+    mongodb:
+      host: ${MONGODB_HOST}
+      port: 27017
+      database: ${MONGODB_DB:rideshare_payments}
+      username: ${MONGODB_USERNAME}
+      password: ${MONGODB_PASSWORD}
+      authentication-database: admin
+      auto-index-creation: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: payment-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: latest # rides completed before this service existed are not charged
+    producer:
+      acks: all
+
+app:
+  kafka:
+    topics:
+      ride-completed: ride-completed.v1
+      payment-pending: payment-pending.v1
+    events:
+      payment-pending:
+        type: foo.hari.rideshare.payment.dto.PaymentPendingEvent
+        version: 1.0.0
+  # Defaults; the Helm chart can override each of them
+  payment:
+    currency: CAD
+    flat-fare: 3.00
+    rate-per-km: 1.50
+    distance-factor: 1.0 # multiplies the straight-line distance, such as 1.3 to allow for roads
+    driver-share-percent: 75 # of the fare before tax
+    taxes:
+      - name: HST
+        rate-percent: 13
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000 # 24 hours in milliseconds
+
+info:
+  app:
+    name: payment-service
+    description: Payment Service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    metrics:
+      access: read_only
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true

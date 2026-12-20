@@ -10,7 +10,8 @@ All services share one Postgres (PostGIS) database. Kafka topics connect them, a
 | driver-service | `drivers` | `ride-accepted.v1`, `driver-declined.v1`, `ride-completed.v1` | `user-created.v1`, `driver-assigned.v1`, `ride-cancelled.v1` |
 | location-tracker | `rider_locations`, and driver locations in Redis | | |
 | admin-service | `ride_activity` | | all of the above |
+| payment-service | `payments` in MongoDB | `payment-pending.v1` | `ride-completed.v1` |
 
 Driver locations in Redis expire after 30 seconds without an update. Dispatch-engine only offers rides to drivers whose location is still there, and admin-service shows the others as "No signal".
 
-A ride: rider requests => dispatch-engine finds a driver => driver accepts => driver finishes.
+A ride: rider requests => dispatch-engine finds a driver => driver accepts => driver finishes => payment-service saves a pending payment.

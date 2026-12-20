@@ -1,0 +1,36 @@
+replicaCount: 1
+
+image:
+  repository: dockerprogram/mini-ride-share-platform
+  tag: payment-service-latest # the build replaces this with the commit SHA
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: dockerhubcredentials
+
+service:
+  type: ClusterIP
+  port: 8086
+
+kafka:
+  bootstrapServers: "kafka-service.dev.svc.cluster.local:9092"
+
+postgres:
+  host: "postgres-db-postgres"
+  database: "rideshare"
+
+mongodb:
+  host: "mongodb-mongodb"
+  database: "rideshare_payments"
+
+# How rides are priced. Anything left out falls back to the same default in application.yml.
+# Changes only apply to rides that finish afterwards.
+payment:
+  currency: CAD
+  flatFare: 3.00
+  ratePerKm: 1.50
+  distanceFactor: 1.0 # multiplies the straight-line distance, such as 1.3 to allow for roads
+  driverSharePercent: 75 # of the fare before tax
+  taxes:
+    - name: HST
+      ratePercent: 13

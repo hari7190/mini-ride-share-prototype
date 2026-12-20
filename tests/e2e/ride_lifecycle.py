@@ -5,7 +5,7 @@
 
 Services on separate ports (local runs) can be overridden one by one:
 
-    python3 tests/e2e/ride_lifecycle.py --service auth=http://localhost:8080 \\
+    python3 tests/e2e/ride_lifecycle.py --service payment=http://localhost:8086 --service auth=http://localhost:8080 \\
         --service rider=http://localhost:8081 --service driver=http://localhost:8083 \\
         --service locationtracker=http://localhost:8084
 
@@ -14,6 +14,7 @@ with the drivers offline.
 """
 import argparse
 import json
+import math
 import random
 import secrets
 import sys
@@ -21,6 +22,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from decimal import ROUND_HALF_UP, Decimal
 
 parser = argparse.ArgumentParser()
 parser.add_argument("base", nargs="?", default="http://localhost")
@@ -89,6 +91,21 @@ def ride_status(ride_id):
     return body["status"] if status == 200 else status
 
 
+def get_payment(ride_id, token):
+    status, body = call("GET", "payment", ride_id, token)
+    return body if status == 200 else None
+
+
+def cents(amount):
+    return float(Decimal(str(round(amount, 8))).quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+def straight_line_km(lon1, lat1, lon2, lat2):
+    north = (lat2 - lat1) * 111.1
+    east = (lon2 - lon1) * 111.32 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(north, east)
+
+
 positions = {}  # driver token -> last reported location
 positions_lock = threading.Lock()
 
@@ -148,6 +165,21 @@ check("far driver finishes", call("POST", "driver", "ride-finished", far)[0], 20
 wait_for("rider sees COMPLETED", lambda: ride_status(first), "COMPLETED")
 check("far driver is free again", current_ride(far), 204)
 
+wait_for("the ride has a pending payment",
+         lambda: payment["status"] if (payment := get_payment(first, rider)) else None, "PENDING")
+payment = get_payment(first, rider)
+fare, rates = payment["breakdown"], payment["rates"]
+check("payment names the rider and driver", (payment["rider"]["name"], payment["driver"]["name"]), (f"{RUN}-rider", f"{RUN}-far"))
+check("payment has the ride's locations", (payment["pickup"], payment["destination"]),
+      ({"longitude": LON, "latitude": LAT}, {"longitude": LON + 0.1, "latitude": LAT + 0.1}))
+check("distance is the straight line", abs(payment["distanceKm"] - straight_line_km(LON, LAT, LON + 0.1, LAT + 0.1)) < 0.1, True)
+check("fare follows the rates", fare["distanceFare"],
+      cents(payment["distanceKm"] * rates["distanceFactor"] * rates["ratePerKm"]))
+check("total is the fare plus taxes", payment["total"],
+      cents(fare["flatFare"] + fare["distanceFare"] + sum(tax["amount"] for tax in fare["taxes"])))
+check("shares add up to the fare before tax", cents(fare["driverShare"] + fare["platformShare"]), fare["subtotal"])
+check("other users cannot see the payment", get_payment(first, near), None)
+
 check("near driver accepts the second ride", call("POST", "driver", "accept-ride", near)[0], 200)
 check("near driver finishes", call("POST", "driver", "ride-finished", near)[0], 200)
 wait_for("second ride is COMPLETED", lambda: ride_status(second), "COMPLETED")
@@ -186,6 +218,7 @@ for count in ("first", "second"):
     check("near driver accepts", call("POST", "driver", "accept-ride", near)[0], 200)
     check("near driver finishes", call("POST", "driver", "ride-finished", near)[0], 200)
     wait_for("rider sees COMPLETED", lambda: ride_status(served), "COMPLETED")
+check("cancelled ride has no payment", get_payment(quick, rider), None)
 check("cancelled ride stays CANCELLED", ride_status(quick), "CANCELLED")
 
 if args.check_expiry:
