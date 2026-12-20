@@ -75,6 +75,8 @@ spec:
                 secretKeyRef:
                   name: postgres-pass-secret
                   key: password
+            - name: REDIS_HOST
+              value: {{ .Values.redis.host | quote }}
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:

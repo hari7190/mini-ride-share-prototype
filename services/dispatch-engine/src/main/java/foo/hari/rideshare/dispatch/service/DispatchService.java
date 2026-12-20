@@ -9,7 +9,7 @@ import foo.hari.rideshare.dispatch.dto.RideExpiredEvent;
 import foo.hari.rideshare.dispatch.dto.RideRequestedEvent;
 import foo.hari.rideshare.dispatch.entity.DispatchStatus;
 import foo.hari.rideshare.dispatch.entity.RideDispatch;
-import foo.hari.rideshare.dispatch.repository.DriverLocationQueryRepository;
+import foo.hari.rideshare.dispatch.repository.NearestDriverRepository;
 import foo.hari.rideshare.dispatch.repository.RideDispatchRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +36,7 @@ public class DispatchService {
     private RideDispatchRepository rideDispatchRepository;
 
     @Autowired
-    private DriverLocationQueryRepository driverLocationQueryRepository;
+    private NearestDriverRepository nearestDriverRepository;
 
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
@@ -166,7 +166,7 @@ public class DispatchService {
             log.warn("Invalid pickupLocation={}, cannot match drivers", pickupLocation);
             return null;
         }
-        return driverLocationQueryRepository
+        return nearestDriverRepository
             .findNearestDriverId(longitude, latitude, excludedDriverIds)
             .orElse(null);
     }

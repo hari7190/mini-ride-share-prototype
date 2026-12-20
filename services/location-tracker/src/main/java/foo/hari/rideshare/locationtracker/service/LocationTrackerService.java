@@ -1,6 +1,5 @@
 package foo.hari.rideshare.locationtracker.service;
 
-import foo.hari.rideshare.locationtracker.entity.DriverLocation;
 import foo.hari.rideshare.locationtracker.entity.RiderLocation;
 import foo.hari.rideshare.locationtracker.repository.DriverLocationRepository;
 import foo.hari.rideshare.locationtracker.repository.RiderLocationRepository;
@@ -29,12 +28,8 @@ public class LocationTrackerService {
     private final RiderLocationRepository riderLocationRepository;
 
     public void updateDriverLocation(String driverId, DriverLocationDTO request) {
-        DriverLocation driverLocation = DriverLocation.builder()
-            .driverId(UUID.fromString(driverId))
-            .currentLocation(convertToPoint(request.getCurrentLocation()))
-            .updatedAt(Instant.now())
-            .build();
-        driverLocationRepository.save(driverLocation);
+        Point location = convertToPoint(request.getCurrentLocation());
+        driverLocationRepository.save(driverId, location.getX(), location.getY(), Instant.now());
     }
 
     public void updateRiderLocation(String riderId, RiderLocationDTO request) {

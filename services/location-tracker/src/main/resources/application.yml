@@ -16,6 +16,12 @@ spring:
       hibernate:
         dialect: org.hibernate.spatial.dialect.postgis.PostgisPG95Dialect
 
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      connect-timeout: 2s
+      timeout: 2s
+
   kafka:
     consumer:
       group-id: location-tracker
@@ -25,6 +31,8 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
 app:
+  location:
+    driver-timeout-seconds: ${DRIVER_LOCATION_TIMEOUT_SECONDS:30} # drivers who stop reporting get no more rides
   kafka:
     topics:
       driver-assigned: driver-assigned.v1

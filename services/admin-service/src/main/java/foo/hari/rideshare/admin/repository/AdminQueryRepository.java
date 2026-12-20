@@ -54,17 +54,15 @@ public class AdminQueryRepository {
                 """).query(Counts.class).single();
     }
 
-    /** Drivers on a ride first, then online ones. */
+    /** Drivers on a ride first, then online ones. Their locations are in {@link DriverLocationRepository}. */
     public List<DriverRow> drivers(int limit) {
         return jdbc.sql("""
                 SELECT d.driver_id AS id, d.name, d.status,
                        d.current_trip_id::bigint AS ride_id, d.current_trip_status AS ride_status,
-                       ST_X(l.current_location) AS longitude, ST_Y(l.current_location) AS latitude,
-                       l.updated_at AS last_seen_at,
+                       NULL::float8 AS longitude, NULL::float8 AS latitude, NULL::timestamptz AS last_seen_at,
                        (SELECT count(*) FROM rides r
                         WHERE r.driver_id = d.driver_id AND r.status = 'COMPLETED') AS completed_rides
                 FROM drivers d
-                LEFT JOIN driver_locations l ON l.driver_id = d.driver_id
                 ORDER BY CASE d.status WHEN 'BUSY' THEN 0 WHEN 'ONLINE' THEN 1 ELSE 2 END, d.name
                 LIMIT :limit
                 """).param("limit", limit).query(DriverRow.class).list();

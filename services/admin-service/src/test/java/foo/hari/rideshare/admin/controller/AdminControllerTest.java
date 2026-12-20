@@ -4,6 +4,7 @@ import foo.hari.rideshare.admin.config.SecurityConfig;
 import foo.hari.rideshare.admin.dto.AdminOverview.ActivityRow;
 import foo.hari.rideshare.admin.dto.AdminOverview.Counts;
 import foo.hari.rideshare.admin.repository.AdminQueryRepository;
+import foo.hari.rideshare.admin.repository.DriverLocationRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -41,6 +42,9 @@ class AdminControllerTest {
 
     @MockitoBean
     private AdminQueryRepository queries;
+
+    @MockitoBean
+    private DriverLocationRepository driverLocations;
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/admin/overview", "/api/admin/rides/7/activity"})

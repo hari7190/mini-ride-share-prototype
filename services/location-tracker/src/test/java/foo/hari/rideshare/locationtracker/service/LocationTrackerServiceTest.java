@@ -1,24 +1,21 @@
 package foo.hari.rideshare.locationtracker.service;
 
 import foo.hari.rideshare.locationtracker.dto.DriverLocationDTO;
-import foo.hari.rideshare.locationtracker.entity.DriverLocation;
 import foo.hari.rideshare.locationtracker.repository.DriverLocationRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,39 +30,24 @@ class LocationTrackerServiceTest {
     @InjectMocks
     private LocationTrackerService locationTrackerService;
 
-    @Captor
-    private ArgumentCaptor<DriverLocation> driverLocationCaptor;
-
     @Test
     void updateDriverLocation_savesDriverLocationWithCoordinates() {
         DriverLocationDTO dto = new DriverLocationDTO();
         dto.setCurrentLocation("-79.38,43.65");
-        when(driverLocationRepository.save(any(DriverLocation.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         locationTrackerService.updateDriverLocation(DRIVER_ID.toString(), dto);
 
-        verify(driverLocationRepository).save(driverLocationCaptor.capture());
-        DriverLocation saved = driverLocationCaptor.getValue();
-        assertEquals(DRIVER_ID, saved.getDriverId());
-        assertEquals(-79.38, saved.getCurrentLocation().getX(), 0.001);
-        assertEquals(43.65, saved.getCurrentLocation().getY(), 0.001);
-        assertNotNull(saved.getUpdatedAt());
+        verify(driverLocationRepository).save(eq(DRIVER_ID.toString()), eq(-79.38), eq(43.65), any(Instant.class));
     }
 
     @Test
     void updateDriverLocation_parsesCoordinatesWithSurroundingWhitespace() {
         DriverLocationDTO dto = new DriverLocationDTO();
         dto.setCurrentLocation(" -79.38 , 43.65 ");
-        when(driverLocationRepository.save(any(DriverLocation.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
         locationTrackerService.updateDriverLocation(DRIVER_ID.toString(), dto);
 
-        verify(driverLocationRepository).save(driverLocationCaptor.capture());
-        DriverLocation saved = driverLocationCaptor.getValue();
-        assertEquals(-79.38, saved.getCurrentLocation().getX(), 0.001);
-        assertEquals(43.65, saved.getCurrentLocation().getY(), 0.001);
+        verify(driverLocationRepository).save(eq(DRIVER_ID.toString()), eq(-79.38), eq(43.65), any(Instant.class));
     }
 
     @Test
@@ -76,6 +58,6 @@ class LocationTrackerServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> locationTrackerService.updateDriverLocation(DRIVER_ID.toString(), dto));
 
-        verify(driverLocationRepository, never()).save(any());
+        verify(driverLocationRepository, never()).save(any(), anyDouble(), anyDouble(), any());
     }
 }

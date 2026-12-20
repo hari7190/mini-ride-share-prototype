@@ -18,3 +18,6 @@ kafka:
 postgres:
   host: "postgres-db-postgres"
   database: "rideshare"
+
+redis:
+  host: "redis"

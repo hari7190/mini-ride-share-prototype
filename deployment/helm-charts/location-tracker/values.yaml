@@ -18,3 +18,9 @@ kafka:
 postgres:
   host: "postgres-db-postgres"
   database: "rideshare"
+
+redis:
+  host: "redis"
+
+# A driver who sends no location for this long is no longer offered rides
+driverLocationTimeoutSeconds: 30

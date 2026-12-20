@@ -10,7 +10,7 @@ import foo.hari.rideshare.dispatch.dto.RideDispatchEvent;
 import foo.hari.rideshare.dispatch.dto.RideRequestedEvent;
 import foo.hari.rideshare.dispatch.entity.DispatchStatus;
 import foo.hari.rideshare.dispatch.entity.RideDispatch;
-import foo.hari.rideshare.dispatch.repository.DriverLocationQueryRepository;
+import foo.hari.rideshare.dispatch.repository.NearestDriverRepository;
 import foo.hari.rideshare.dispatch.repository.RideDispatchRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class DispatchServiceTest {
     private RideDispatchRepository rideDispatchRepository;
 
     @Mock
-    private DriverLocationQueryRepository driverLocationQueryRepository;
+    private NearestDriverRepository nearestDriverRepository;
 
     @Mock
     private KafkaTemplate<String, String> kafkaTemplate;
@@ -92,7 +92,7 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenDriverFound_marksMatchedAndPublishesEvent() throws Exception {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
         when(objectMapper.writeValueAsString(any(RideDispatchEvent.class))).thenReturn("{\"ok\":true}");
 
         dispatchService.handleRideRequested(event);
@@ -113,7 +113,7 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenNoDriverFound_keepsSearching() {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
 
         dispatchService.handleRideRequested(event);
 
@@ -127,7 +127,7 @@ class DispatchServiceTest {
 
         dispatchService.handleRideRequested(event);
 
-        verify(driverLocationQueryRepository, never()).findNearestDriverId(anyDouble(), anyDouble(), any());
+        verify(nearestDriverRepository, never()).findNearestDriverId(anyDouble(), anyDouble(), any());
         assertEquals(List.of(DispatchStatus.SEARCHING), savedStatuses);
         verify(kafkaTemplate, never()).send(any(Message.class));
     }
@@ -135,7 +135,7 @@ class DispatchServiceTest {
     @Test
     void handleRideRequested_whenSerializationFails_throwsIllegalStateException() throws Exception {
         RideRequestedEvent event = sampleRideRequestedEvent("79.1,43.6");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
         doThrow(new JsonProcessingException("boom") { }).when(objectMapper).writeValueAsString(any(RideDispatchEvent.class));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> dispatchService.handleRideRequested(event));
@@ -146,7 +146,7 @@ class DispatchServiceTest {
     @Test
     void handleRideDeclined_offersRideToNextDriver() throws Exception {
         RideDispatch dispatch = givenMatchedDispatch("driver123");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
             .thenReturn(Optional.of("driver456"));
         when(objectMapper.writeValueAsString(any(RideDispatchEvent.class))).thenReturn("{}");
 
@@ -161,7 +161,7 @@ class DispatchServiceTest {
     @Test
     void handleRideDeclined_whenNobodyIsLeft_keepsSearching() {
         RideDispatch dispatch = givenMatchedDispatch("driver123");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of("driver123")))
             .thenReturn(Optional.empty());
 
         dispatchService.handleRideDeclined(declinedBy("driver123"));
@@ -184,7 +184,7 @@ class DispatchServiceTest {
     @Test
     void handleRideDeclined_becauseDriverWasBusy_canOfferThemTheRideAgain() {
         RideDispatch dispatch = givenMatchedDispatch("driver123");
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
 
         dispatchService.handleRideDeclined(new RideDeclinedEvent(42L, "driver123", "DRIVER_BUSY", null, null));
 
@@ -205,7 +205,7 @@ class DispatchServiceTest {
     @Test
     void retrySearch_whenADriverTurnsUp_matchesTheRide() throws Exception {
         RideDispatch dispatch = givenSearchingSince(LocalDateTime.now().minusSeconds(60));
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.of("driver123"));
         when(objectMapper.writeValueAsString(any(RideDispatchEvent.class))).thenReturn("{}");
 
         dispatchService.retrySearch(42L);
@@ -217,7 +217,7 @@ class DispatchServiceTest {
     @Test
     void retrySearch_beforeTheTimeout_keepsSearching() {
         RideDispatch dispatch = givenSearchingSince(LocalDateTime.now().minusSeconds(60));
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
 
         dispatchService.retrySearch(42L);
 
@@ -228,7 +228,7 @@ class DispatchServiceTest {
     @Test
     void retrySearch_afterTheTimeout_expiresTheRide() throws Exception {
         RideDispatch dispatch = givenSearchingSince(LocalDateTime.now().minusSeconds(301));
-        when(driverLocationQueryRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
+        when(nearestDriverRepository.findNearestDriverId(79.1, 43.6, Set.of())).thenReturn(Optional.empty());
         when(objectMapper.writeValueAsString(any(RideExpiredEvent.class))).thenReturn("{}");
 
         dispatchService.retrySearch(42L);
@@ -244,7 +244,7 @@ class DispatchServiceTest {
 
         dispatchService.retrySearch(42L);
 
-        verify(driverLocationQueryRepository, never()).findNearestDriverId(anyDouble(), anyDouble(), any());
+        verify(nearestDriverRepository, never()).findNearestDriverId(anyDouble(), anyDouble(), any());
         verify(rideDispatchRepository, never()).save(any());
     }
 

@@ -51,6 +51,9 @@ const sentence = (value) => value.charAt(0) + value.slice(1).toLowerCase().repla
 const badge = (status) => el("span", `badge ${STATUS_STYLE[status] || "muted"}`, sentence(status));
 const place = (lon, lat) => (lon == null ? null : `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
 
+// An online driver who has stopped reporting gets no rides
+const lastSeen = (d) => ago(d.lastSeenAt) ?? (d.status === "OFFLINE" ? null : "No signal");
+
 function ago(time) {
   if (!time) return null;
   const seconds = Math.max(0, Math.round((Date.now() - new Date(time)) / 1000));
@@ -144,7 +147,7 @@ function render(overview) {
   ].map(([label, value]) => el("div", "", el("dt", "", label), el("dd", "", value.toLocaleString()))));
   renderRides();
   fill("drivers", overview.drivers.map((d) => row(d.name, badge(d.status), rideButton(d.rideId),
-    place(d.longitude, d.latitude), ago(d.lastSeenAt), d.completedRides)), "No drivers yet");
+    place(d.longitude, d.latitude), lastSeen(d), d.completedRides)), "No drivers yet");
   fill("riders", overview.riders.map((r) => {
     const current = r.rideId == null ? null : el("span", "current", rideButton(r.rideId), badge(r.rideStatus));
     return row(r.name, current, r.totalRides, r.completedRides, r.cancelledRides);

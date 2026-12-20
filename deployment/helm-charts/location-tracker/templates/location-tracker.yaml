@@ -68,6 +68,10 @@ spec:
                 secretKeyRef:
                   name: postgres-pass-secret
                   key: password
+            - name: REDIS_HOST
+              value: {{ .Values.redis.host | quote }}
+            - name: DRIVER_LOCATION_TIMEOUT_SECONDS
+              value: {{ .Values.driverLocationTimeoutSeconds | quote }}
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:

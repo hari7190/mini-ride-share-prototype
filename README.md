@@ -14,7 +14,7 @@ It covers the full flow:
 - wiring async events with Kafka, 
 - storing core data in Postgres with PostGIS,
 - write a location matching algorithm
-- using Redis for fast lookups, and
+- using Redis for live driver locations that expire, and
 - Finish with some Go components
 
 Then I deploy everything on **Kubernetes** and manage releases the **GitOps** way with ArgoCD on a **Bare-Metal cluster**. Also, I will be adding **Terraform** for provisioning clusters in *GCP* and *AWS* to deploy this app. 

@@ -17,6 +17,7 @@ import json
 import random
 import secrets
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,8 @@ parser.add_argument("--service", action="append", default=[], metavar="NAME=URL"
 parser.add_argument("--timeout", type=float, default=60, help="seconds to wait for each async step")
 parser.add_argument("--check-expiry", action="store_true",
                     help="also wait for a ride with no drivers to be cancelled (set --timeout above the search timeout)")
+parser.add_argument("--signal-timeout", type=float, metavar="SECONDS",
+                    help="also check that drivers get no rides once they send no location for this long")
 args = parser.parse_args()
 services = dict(s.split("=", 1) for s in args.service)
 
@@ -86,6 +89,31 @@ def ride_status(ride_id):
     return body["status"] if status == 200 else status
 
 
+positions = {}  # driver token -> last reported location
+positions_lock = threading.Lock()
+
+
+def report_location(token, lon, lat):
+    with positions_lock:
+        positions[token] = {"currentLocation": f"{lon},{lat}"}
+        return call("PATCH", "locationtracker", "update", token, positions[token])[0]
+
+
+def keep_reporting():
+    """Locations expire, so drivers have to repeat them."""
+    while True:
+        time.sleep(5)
+        with positions_lock:
+            for token, location in positions.items():
+                try:
+                    call("PATCH", "locationtracker", "update", token, location)
+                except OSError:
+                    pass  # the next round tries again
+
+
+threading.Thread(target=keep_reporting, daemon=True).start()
+
+
 def current_ride(token):
     status, body = call("GET", "driver", "ride-request", token)
     return (body["rideId"], body["status"]) if status == 200 else status
@@ -95,8 +123,7 @@ rider, near, far = sign_up("rider", "RIDER"), sign_up("near", "DRIVER"), sign_up
 wait_for("near driver is registered", lambda: current_ride(near), 204)
 wait_for("far driver is registered", lambda: current_ride(far), 204)
 for token, offset in ((near, 0.01), (far, 0.02)):
-    check("driver reports location", call("PATCH", "locationtracker", "update", token,
-                                          {"currentLocation": f"{LON},{LAT + offset}"})[0], 200)
+    check("driver reports location", report_location(token, LON, LAT + offset), 200)
 check("accepting with no ride is refused", call("POST", "driver", "accept-ride", near)[0], 409)
 
 first = request_ride(rider)
@@ -135,8 +162,7 @@ wait_for("drivers are only offered the ride in range", lambda: (current_ride(nea
 check("ride with no driver in range keeps waiting", ride_status(waiting), "PENDING")
 check("rider cancels before the driver accepts", call("POST", "rider", f"cancel/{nearby}", rider)[0], 200)
 wait_for("near driver is free again", lambda: current_ride(near), 204)
-check("near driver moves into range", call("PATCH", "locationtracker", "update", near,
-                                           {"currentLocation": f"{LON},{AWAY}"})[0], 200)
+check("near driver moves into range", report_location(near, LON, AWAY), 200)
 wait_for("waiting ride is offered to them", lambda: current_ride(near), (waiting, "MATCHED"))
 check("near driver accepts", call("POST", "driver", "accept-ride", near)[0], 200)
 wait_for("rider sees ACCEPTED", lambda: ride_status(waiting), "ACCEPTED")
@@ -165,6 +191,18 @@ check("cancelled ride stays CANCELLED", ride_status(quick), "CANCELLED")
 if args.check_expiry:
     wait_for("ride is cancelled when no driver turns up", lambda: ride_status(abandoned), "CANCELLED")
     check("the reason is given", call("GET", "rider", f"status/{abandoned}", rider)[1]["cancelReason"], "NO_DRIVER_AVAILABLE")
+
+if args.signal_timeout:
+    with positions_lock:
+        positions.clear()
+    time.sleep(args.signal_timeout + 1)
+    unseen = request_ride(rider, lat=AWAY)
+    time.sleep(8)  # longer than dispatch-engine waits between searches
+    check("online driver without a signal is not offered the ride", (current_ride(near), ride_status(unseen)), (204, "PENDING"))
+    check("near driver reports again", report_location(near, LON, AWAY), 200)
+    wait_for("the ride is offered to them", lambda: current_ride(near), (unseen, "MATCHED"))
+    check("rider cancels", call("POST", "rider", f"cancel/{unseen}", rider)[0], 200)
+    wait_for("near driver is free again", lambda: current_ride(near), 204)
 
 check("near driver goes offline", call("POST", "driver", "go-offline", near)[0], 200)
 check("far driver goes offline", call("POST", "driver", "go-offline", far)[0], 200)

@@ -17,9 +17,14 @@ public record AdminOverview(
             long ridesWaiting, long ridesActive, long ridesCompleted, long ridesCancelled) {
     }
 
+    /** The location and last seen time are null when the driver has stopped reporting. */
     public record DriverRow(
             UUID id, String name, String status, Long rideId, String rideStatus,
             Double longitude, Double latitude, OffsetDateTime lastSeenAt, long completedRides) {
+
+        public DriverRow at(double longitude, double latitude, OffsetDateTime lastSeenAt) {
+            return new DriverRow(id, name, status, rideId, rideStatus, longitude, latitude, lastSeenAt, completedRides);
+        }
     }
 
     public record RiderRow(
