@@ -90,13 +90,18 @@ public class AdminQueryRepository {
                 """).param("limit", limit).query(RiderRow.class).list();
     }
 
-    /** Newest first. Times come from the activity log, so they are null for rides from before it existed. */
+    /**
+     * Newest first. Times come from the activity log, so they are null for rides from before it
+     * existed. Their payments are in {@link RidePaymentRepository}.
+     */
     public List<RideRow> rides(int limit) {
         return jdbc.sql("""
                 SELECT r.id, r.status, r.cancel_reason, ru.username AS rider, du.username AS driver,
                        ST_X(r.pickup_location) AS pickup_longitude, ST_Y(r.pickup_location) AS pickup_latitude,
                        ST_X(r.destination) AS destination_longitude, ST_Y(r.destination) AS destination_latitude,
-                       times.requested_at, times.updated_at
+                       times.requested_at, times.updated_at,
+                       NULL::numeric AS fare, NULL::text AS currency,
+                       NULL::text AS payment_status, NULL::text AS payment_failure_reason
                 FROM rides r
                 LEFT JOIN users ru ON ru.id = r.rider_id
                 LEFT JOIN users du ON du.id = r.driver_id

@@ -21,3 +21,7 @@ postgres:
 
 redis:
   host: "redis"
+
+mongodb:
+  host: "mongodb-mongodb"
+  database: "rideshare_payments" # only read

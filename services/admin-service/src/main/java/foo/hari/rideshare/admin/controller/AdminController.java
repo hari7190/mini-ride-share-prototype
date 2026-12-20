@@ -3,6 +3,7 @@ package foo.hari.rideshare.admin.controller;
 import foo.hari.rideshare.admin.dto.AdminOverview;
 import foo.hari.rideshare.admin.repository.AdminQueryRepository;
 import foo.hari.rideshare.admin.repository.DriverLocationRepository;
+import foo.hari.rideshare.admin.repository.RidePaymentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,7 @@ public class AdminController {
 
     private final AdminQueryRepository queries;
     private final DriverLocationRepository driverLocations;
+    private final RidePaymentRepository ridePayments;
 
     /**
      * Runs before every endpoint in this class. Tokens do not carry a role, and looking it up each
@@ -45,7 +47,7 @@ public class AdminController {
                 queries.counts(),
                 driverLocations.addTo(queries.drivers(MAX_ROWS)),
                 queries.riders(MAX_ROWS),
-                queries.rides(MAX_ROWS),
+                ridePayments.addTo(queries.rides(MAX_ROWS)),
                 queries.activity(MAX_ROWS));
     }
 

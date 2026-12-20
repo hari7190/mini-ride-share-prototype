@@ -89,6 +89,8 @@ charging-service consumes `payment-pending.v1` and charges each payment at fake-
 - **Retries** start after 5 seconds and double up to 5 minutes. A decline is final.
 - **No lost results:** a charge stays open until Kafka has confirmed its result event, so a crash in between only means that the event is sent again.
 
+The dashboard shows the fare and payment status of each ride, and the reason for a decline when you hover over it. Admin-service reads the payments from MongoDB with a 2-second timeout. If MongoDB is down, those columns are empty and the rest of the dashboard still works.
+
 ## Bugs worth remembering
 
 | Symptom | Cause | Fix |
@@ -108,7 +110,7 @@ charging-service consumes `payment-pending.v1` and charges each payment at fake-
 
 ## Known gaps
 
-- The dashboard does not show payments yet. There are no refunds, and riders cannot retry a declined payment.
+- There are no refunds, and riders cannot retry a declined payment.
 - The fake gateway forgets its idempotency keys when it restarts. A real one would not.
 - Most Kafka events are sent without an outbox, so a crash at the wrong moment can lose one.
 - Kafka's data does not survive its pod being deleted.

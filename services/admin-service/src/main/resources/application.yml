@@ -29,6 +29,13 @@ spring:
       host: ${REDIS_HOST}
       connect-timeout: 2s
       timeout: 2s
+    mongodb:
+      host: ${MONGODB_HOST}
+      port: 27017
+      database: ${MONGODB_DB:rideshare_payments} # belongs to payment-service, only read here
+      username: ${MONGODB_USERNAME}
+      password: ${MONGODB_PASSWORD}
+      authentication-database: admin
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}

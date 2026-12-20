@@ -45,11 +45,27 @@ function el(tag, className, ...children) {
 
 const STATUS_STYLE = {
   ONLINE: "good", COMPLETED: "good", BUSY: "active", MATCHED: "active", ACCEPTED: "active",
-  PENDING: "waiting", CANCELLED: "bad", OFFLINE: "muted",
+  PENDING: "waiting", CANCELLED: "bad", PAID: "good", FAILED: "bad", OFFLINE: "muted",
 };
 const sentence = (value) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 const badge = (status) => el("span", `badge ${STATUS_STYLE[status] || "muted"}`, sentence(status));
 const place = (lon, lat) => (lon == null ? null : `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+
+/** The status of the charge, with the reason on hover if it was declined. */
+function payment(ride) {
+  if (!ride.paymentStatus) return null;
+  const status = badge(ride.paymentStatus);
+  if (ride.paymentFailureReason) status.title = sentence(ride.paymentFailureReason);
+  return status;
+}
+
+function fare(ride) {
+  if (ride.fare == null) return null;
+  const amount = el("span", "", ride.fare.toLocaleString(undefined,
+    { style: "currency", currency: ride.currency, currencyDisplay: "narrowSymbol" }));
+  amount.title = ride.currency;
+  return amount;
+}
 
 // An online driver who has stopped reporting gets no rides
 const lastSeen = (d) => ago(d.lastSeenAt) ?? (d.status === "OFFLINE" ? null : "No signal");
@@ -129,9 +145,10 @@ function renderRides() {
   fill("rides", rides.map((ride) => {
     const status = badge(ride.status);
     if (ride.cancelReason) status.title = sentence(ride.cancelReason);
-    const line = row(rideButton(ride.id), status, ride.rider, ride.driver,
+    const line = row(rideButton(ride.id), status, ride.rider, ride.driver, fare(ride), payment(ride),
       place(ride.pickupLongitude, ride.pickupLatitude),
       place(ride.destinationLongitude, ride.destinationLatitude), ago(ride.requestedAt));
+    line.cells[4].className = "number";
     if (ride.id === selectedRide) line.className = "selected";
     return line;
   }), "No rides to show");

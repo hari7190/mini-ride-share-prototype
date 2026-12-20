@@ -77,6 +77,20 @@ spec:
                   key: password
             - name: REDIS_HOST
               value: {{ .Values.redis.host | quote }}
+            - name: MONGODB_HOST
+              value: {{ .Values.mongodb.host | quote }}
+            - name: MONGODB_DB
+              value: {{ .Values.mongodb.database | quote }}
+            - name: MONGODB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-user-secret
+                  key: username
+            - name: MONGODB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-pass-secret
+                  key: password
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
