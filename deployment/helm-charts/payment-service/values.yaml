@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: payment-service-fb796e7afccf72cfa01118944b25f1c43e1bdeab
+  tag: payment-service-0fb5d531c6c4638d9f61e970fd055735fc7f1134
   pullPolicy: IfNotPresent
 
 imagePullSecrets:

@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: fake-gateway-latest # the build replaces this with the commit SHA
+  tag: fake-gateway-0fb5d531c6c4638d9f61e970fd055735fc7f1134
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
