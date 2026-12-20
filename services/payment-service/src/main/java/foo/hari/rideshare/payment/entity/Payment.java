@@ -26,7 +26,11 @@ public record Payment(
         String currency,
         Rates rates,
         Instant completedAt,
-        Instant createdAt
+        Instant createdAt,
+        // Set once charging-service has an answer
+        String gatewayReference,
+        String failureReason,
+        Instant settledAt
 ) {
     /** Without the explicit name, MongoDB would store the id as _id. */
     public record Person(@Field("id") String id, String name) {}

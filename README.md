@@ -62,6 +62,8 @@ You can think of it as a “real-world-ish” demo project that proves I can des
 - location-tracker
 - admin-service
 - payment-service
+- charging-service
+- fake-gateway (Go)
 - common-dto
 
 ### K8s related setup
@@ -97,7 +99,9 @@ Open `http://<ingress-ip>/admin` and sign in to see drivers, riders, ride reques
 
 ## Payments
 
-When a ride finishes, payment-service works out the fare, saves it in MongoDB as `PENDING` and publishes `payment-pending.v1`. It does not charge anyone: that is for a later service, which should use the `paymentId` as its idempotency key because an event can arrive twice.
+When a ride finishes, payment-service works out the fare, saves it in MongoDB as `PENDING` and publishes `payment-pending.v1`. charging-service then charges it at the fake gateway, and the payment becomes `PAID` or `FAILED`. No real money is involved.
+
+The gateway fails on purpose at rates set in `deployment/helm-charts/fake-gateway/values.yaml`: it declines charges, returns errors, and charges without replying. Charging-service always repeats a charge with the same idempotency key, the `paymentId`, so a rider is never charged twice. A payment only becomes `FAILED` when the gateway says so; without a clear answer it stays `PENDING` and is tried again.
 
 | Setting | Default |
 |---|---|

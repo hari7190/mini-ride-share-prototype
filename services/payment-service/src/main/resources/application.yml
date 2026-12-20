@@ -35,6 +35,8 @@ app:
     topics:
       ride-completed: ride-completed.v1
       payment-pending: payment-pending.v1
+      payment-completed: payment-completed.v1
+      payment-failed: payment-failed.v1
     events:
       payment-pending:
         type: foo.hari.rideshare.payment.dto.PaymentPendingEvent

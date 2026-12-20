@@ -8,7 +8,7 @@ The project was paused in August with services that started but could not comple
 |---|---|---|
 | Ride lifecycle | Driver endpoints failed, and rides stopped after matching | Request, match, accept or decline, finish, cancel and expire all work |
 | Live driver locations | Postgres, kept forever | Redis, with a 30 second timeout |
-| Payments | None | payment-service prices each finished ride and stores it in MongoDB |
+| Payments | None | payment-service prices each finished ride, and charging-service charges it at a fake gateway |
 | Admin | A rider form | admin-service, with a live dashboard and activity history |
 | Image tags | One shared `latest` tag per service | The commit SHA, written to Git by the build |
 | Tests | Skipped in the image build | Run in every image build |
@@ -66,12 +66,12 @@ Commits `d7a10cf`, `fb796e7`
 
 1. It consumes `ride-completed.v1` and reads the ride from Postgres.
 2. It calculates the fare and saves one document per ride in MongoDB, with the status `PENDING`.
-3. It publishes `payment-pending.v1`. A later service will make the charge.
+3. It publishes `payment-pending.v1`, which charging-service consumes (section 8).
 
 The prices, driver share and taxes are [settings with defaults](../README.md#payments). Each payment also stores the rates it used, so old payments still make sense after a price change.
 
 - **No lost payments:** the ride event only counts as handled once Kafka has confirmed the payment event. While a database or Kafka is down, it keeps retrying.
-- **No double payments:** a unique index allows one payment per ride. The payment event itself can arrive twice, so the charging service should use `paymentId` as its idempotency key.
+- **No double payments:** a unique index allows one payment per ride. The payment event itself can arrive twice, so charging-service uses `paymentId` as its idempotency key.
 - **Distance is a straight line** between pickup and destination, so it is shorter than the real trip. `distanceFactor` can compensate for that.
 
 ## 7. Tests in the build
@@ -79,6 +79,15 @@ The prices, driver share and taxes are [settings with defaults](../README.md#pay
 Commit `e1004ef`
 
 The Dockerfiles no longer skip the tests. If one fails, the image is not published and its tag does not change.
+
+## 8. Charging payments
+
+charging-service consumes `payment-pending.v1` and charges each payment at fake-gateway, a small Go service that fails on purpose. Payment-service then marks the payment `PAID` or `FAILED`, and stays the only service that changes payments.
+
+- **The listener only records the charge.** A separate worker calls the gateway, so a slow gateway never holds up the events behind it.
+- **An unclear answer is not a failure.** After a timeout or a lost reply, the rider may have been charged. The payment stays `PENDING` and the charge is repeated with the same idempotency key, so the gateway returns the first result instead of charging again.
+- **Retries** start after 5 seconds and double up to 5 minutes. A decline is final.
+- **No lost results:** a charge stays open until Kafka has confirmed its result event, so a crash in between only means that the event is sent again.
 
 ## Bugs worth remembering
 
@@ -99,10 +108,11 @@ The Dockerfiles no longer skip the tests. If one fails, the image is not publish
 
 ## Known gaps
 
-- Payments stay `PENDING` until there is a charging service, and the dashboard does not show them yet.
+- The dashboard does not show payments yet. There are no refunds, and riders cannot retry a declined payment.
+- The fake gateway forgets its idempotency keys when it restarts. A real one would not.
 - Most Kafka events are sent without an outbox, so a crash at the wrong moment can lose one.
 - Kafka's data does not survive its pod being deleted.
 - The services share one database and read some of each other's tables.
 - `JAVA_OPTS` is set in the charts, but the images ignore it.
-- Fluent Bit is installed but runs no pods, and the Go component is not started.
+- Fluent Bit is installed but runs no pods, and the Kubernetes operator in Go is not started.
 - The Postgres table `driver_locations` is no longer used.

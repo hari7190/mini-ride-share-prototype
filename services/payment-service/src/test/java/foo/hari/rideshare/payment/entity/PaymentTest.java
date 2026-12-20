@@ -52,6 +52,7 @@ class PaymentTest {
                         new BigDecimal("7.88"), new BigDecimal("2.62")),
                 new BigDecimal("11.87"), "CAD",
                 new Payment.Rates(new BigDecimal("1.50"), new BigDecimal("1.0"), new BigDecimal("75")),
-                Instant.parse("2026-12-19T22:00:00Z"), Instant.parse("2026-12-19T22:00:01Z"));
+                Instant.parse("2026-12-19T22:00:00Z"), Instant.parse("2026-12-19T22:00:01Z"),
+                null, null, null);
     }
 }

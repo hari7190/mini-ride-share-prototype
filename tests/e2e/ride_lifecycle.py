@@ -165,10 +165,13 @@ check("far driver finishes", call("POST", "driver", "ride-finished", far)[0], 20
 wait_for("rider sees COMPLETED", lambda: ride_status(first), "COMPLETED")
 check("far driver is free again", current_ride(far), 204)
 
-wait_for("the ride has a pending payment",
-         lambda: payment["status"] if (payment := get_payment(first, rider)) else None, "PENDING")
+wait_for("the payment is charged or declined",
+         lambda: bool(payment := get_payment(first, rider)) and payment["status"] in ("PAID", "FAILED"), True)
 payment = get_payment(first, rider)
 fare, rates = payment["breakdown"], payment["rates"]
+check("payment has the gateway's answer",
+      (bool(payment["gatewayReference"]), bool(payment["settledAt"]), payment["failureReason"]),
+      (True, True, None if payment["status"] == "PAID" else "card_declined"))
 check("payment names the rider and driver", (payment["rider"]["name"], payment["driver"]["name"]), (f"{RUN}-rider", f"{RUN}-far"))
 check("payment has the ride's locations", (payment["pickup"], payment["destination"]),
       ({"longitude": LON, "latitude": LAT}, {"longitude": LON + 0.1, "latitude": LAT + 0.1}))

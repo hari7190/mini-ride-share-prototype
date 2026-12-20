@@ -11,7 +11,7 @@ set -eu
 IMAGE_REPO="${IMAGE_REPO:-docker.io/dockerprogram/mini-ride-share-platform}"
 
 # Directory names under services/ (must match Helm image tags: <name>-<commit sha>)
-SERVICES="admin-service auth-service dispatch-engine driver-service location-tracker payment-service rider-service"
+SERVICES="admin-service auth-service charging-service dispatch-engine driver-service fake-gateway location-tracker payment-service rider-service"
 
 for name in $SERVICES; do
   echo "=== ${name} ==="

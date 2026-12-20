@@ -8,7 +8,7 @@ KUBECTL="${KUBECTL:-kubectl}"
 # Match fragment as it appears in image refs (Helm uses this repository name).
 IMAGE_MATCH="${IMAGE_MATCH:-mini-ride-share-platform}"
 
-SERVICES="admin-service auth-service dispatch-engine driver-service location-tracker payment-service rider-service"
+SERVICES="admin-service auth-service charging-service dispatch-engine driver-service fake-gateway location-tracker payment-service rider-service"
 # Optional: restrict to one namespace, e.g. export NAMESPACE=default
 NS_FLAG="${NAMESPACE:+-n ${NAMESPACE}}"
 

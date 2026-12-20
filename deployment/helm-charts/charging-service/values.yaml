@@ -1,0 +1,24 @@
+replicaCount: 1
+
+image:
+  repository: dockerprogram/mini-ride-share-platform
+  tag: charging-service-latest # the build replaces this with the commit SHA
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: dockerhubcredentials
+
+service:
+  type: ClusterIP
+  port: 8087
+
+kafka:
+  bootstrapServers: "kafka-service.dev.svc.cluster.local:9092"
+
+mongodb:
+  host: "mongodb-mongodb"
+  database: "rideshare_charges"
+  paymentsDatabase: "rideshare_payments" # only read
+
+gateway:
+  url: "http://fake-gateway:8088"

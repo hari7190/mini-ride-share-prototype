@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import foo.hari.rideshare.payment.config.PricingProperties;
 import foo.hari.rideshare.payment.dto.CompletedRide;
 import foo.hari.rideshare.payment.dto.PaymentPendingEvent;
+import foo.hari.rideshare.payment.dto.PaymentSettledEvent;
 import foo.hari.rideshare.payment.entity.Payment;
 import foo.hari.rideshare.payment.entity.Payment.Breakdown;
 import foo.hari.rideshare.payment.entity.Payment.Location;
@@ -75,6 +76,16 @@ public class PaymentService {
         }
     }
 
+    /** Records how the charge ended. Repeated results change nothing. */
+    public void settle(PaymentSettledEvent event, PaymentStatus status) {
+        long changed = payments.settle(event.paymentId(), status, event.gatewayReference(), event.reason(), event.settledAt());
+        if (changed == 0) {
+            log.info("Ignoring {} for paymentId={}: it is already settled or no longer exists", status, event.paymentId());
+        } else {
+            log.info("paymentId={} is now {}", event.paymentId(), status);
+        }
+    }
+
     /** The payment for a ride, if this user is its rider or an admin. */
     public Optional<Payment> findForUser(Long rideId, UUID userId) {
         return payments.findByRideId(rideId)
@@ -98,7 +109,8 @@ public class PaymentService {
             pricing.currency(),
             new Rates(pricing.ratePerKm(), pricing.distanceFactor(), pricing.driverSharePercent()),
             completedAt,
-            Instant.now().truncatedTo(ChronoUnit.MILLIS)); // as precise as MongoDB
+            Instant.now().truncatedTo(ChronoUnit.MILLIS), // as precise as MongoDB
+            null, null, null);
     }
 
     private void publishPending(Payment payment) {

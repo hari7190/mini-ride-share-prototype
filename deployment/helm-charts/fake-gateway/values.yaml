@@ -1,0 +1,14 @@
+replicaCount: 1
+
+image:
+  repository: dockerprogram/mini-ride-share-platform
+  tag: fake-gateway-latest # the build replaces this with the commit SHA
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: dockerhubcredentials
+
+# Chances that the gateway fails on purpose, from 0 to 1
+declineRate: 0.05 # the charge is refused
+errorRate: 0.05 # nothing is charged, and the client gets an error
+lostReplyRate: 0.05 # the rider is charged, but the client never hears about it

@@ -1,0 +1,65 @@
+# Only reachable inside the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-gateway
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8088
+      targetPort: 8088
+  selector:
+    app: fake-gateway
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  revisionHistoryLimit: 3
+  replicas: {{ .Values.replicaCount }} # more than one would not share their idempotency keys
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: fake-gateway
+  template:
+    metadata:
+      labels:
+        app: fake-gateway
+    spec:
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: fake-gateway
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 8088
+          env:
+            - name: DECLINE_RATE
+              value: {{ .Values.declineRate | quote }}
+            - name: ERROR_RATE
+              value: {{ .Values.errorRate | quote }}
+            - name: LOST_REPLY_RATE
+              value: {{ .Values.lostReplyRate | quote }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8088
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8088
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
