@@ -12,7 +12,7 @@ It covers the full flow:
 
 - writing backend services in Java/Spring Boot, 
 - wiring async events with Kafka, 
-- storing core data in MySQL,
+- storing core data in Postgres with PostGIS,
 - write a location matching algorithm
 - using Redis for fast lookups, and
 - Finish with some Go components
@@ -75,7 +75,7 @@ You can think of it as a “real-world-ish” demo project that proves I can des
 
 
 Things to automate
-- Configure mysql password, jwt secret, dockerhub as secrets outside of git
+- Configure postgres password, jwt secret, dockerhub as secrets outside of git
 - Creating ingress-controller(nginx) & Patch it to type LB
  > kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.10.1/deploy/static/provider/baremetal/deploy.yaml
  >
