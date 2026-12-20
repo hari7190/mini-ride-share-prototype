@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: dispatch-engine-82b29f3931cdaabde56d99a335b5d29cbdcb9ff9
+  tag: dispatch-engine-fb796e7afccf72cfa01118944b25f1c43e1bdeab
   pullPolicy: IfNotPresent
 
 imagePullSecrets:

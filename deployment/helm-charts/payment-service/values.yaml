@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: payment-service-latest # the build replaces this with the commit SHA
+  tag: payment-service-fb796e7afccf72cfa01118944b25f1c43e1bdeab
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
