@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: location-tracker-fb796e7afccf72cfa01118944b25f1c43e1bdeab
+  tag: location-tracker-e1004ef2187c8d2bebc3f57f2191383c53c53bb2
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
