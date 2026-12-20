@@ -116,6 +116,11 @@ Change them under `payment` in `deployment/helm-charts/payment-service/values.ya
 2. The action runs each service's tests while building its image. If they pass, it publishes the image with the commit SHA as its tag, then commits that tag to the service's Helm chart.
 3. Press *Refresh* on the app in Argo CD, as its GitHub polling is turned off, and it rolls out the new tag. To roll back, revert the tag commit and refresh again.
 
+## Documentation
+
+- [Data flow](docs/data-flow.md): the services, their topics and their data
+- [Changes in December 2026](docs/changes-2026-12.md): what changed and why
+
 ## Debugging
 
 Notes on troubleshooting this setup: [Debugging](docs/Debugging.md).
