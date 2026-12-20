@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Point Helm charts at the images built from a commit. Argo CD rolls them out once this is on main.
+# Point Helm charts at the images built from a commit. Argo CD rolls them out once this is on main
+# and the app is refreshed.
 #
 # Usage: ./set-image-tags.sh <full commit sha> <service>...
 # Example: ./set-image-tags.sh "$(git rev-parse HEAD)" rider-service dispatch-engine
