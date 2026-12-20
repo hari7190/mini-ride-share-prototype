@@ -17,12 +17,12 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
-# Build regex: ...platform:(auth-service-latest|dispatch-engine-latest|...)
+# Build regex: ...platform:(auth-service|dispatch-engine|...)-<commit sha>
 TAGS=""
 for s in $SERVICES; do
-  TAGS="${TAGS}${TAGS:+|}${s}-latest"
+  TAGS="${TAGS}${TAGS:+|}${s}"
 done
-PATTERN="${IMAGE_MATCH}:(${TAGS})"
+PATTERN="${IMAGE_MATCH}:(${TAGS})-"
 
 # List matching pods: namespace name
 $KUBECTL get pods ${NS_FLAG:--A} -o json \

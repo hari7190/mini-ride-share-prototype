@@ -93,6 +93,12 @@ Open `http://<ingress-ip>/admin` and sign in to see drivers, riders, ride reques
 >
 > python3 simulation/riders.py --count 3
 
+## Deploying a change
+
+1. Push to `main` and run the *Build Microservices* action on `main` for the services that changed.
+2. The action publishes each image with the commit SHA as its tag, then commits that tag to the service's Helm chart.
+3. Argo CD checks GitHub every few minutes and rolls out the new tag. To roll back, revert the tag commit.
+
 ## Debugging
 
 Notes on troubleshooting this setup: [Debugging](docs/Debugging.md).

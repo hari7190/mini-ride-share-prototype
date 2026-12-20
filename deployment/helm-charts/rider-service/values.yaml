@@ -2,8 +2,8 @@ replicaCount: 1
 
 image:
   repository: dockerprogram/mini-ride-share-platform
-  tag: rider-service-latest
-  pullPolicy: Always
+  tag: rider-service-dbc1fd8258a5192122707b924061c3724d194cf0
+  pullPolicy: IfNotPresent
 
 imagePullSecrets:
   - name: dockerhubcredentials

@@ -240,3 +240,50 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_IMAGE_REPO }}:admin-service-latest
             ${{ secrets.DOCKER_IMAGE_REPO }}:admin-service-${{ github.sha }}
+
+  # Commits the new image tags to main, which is what Argo CD deploys from.
+  # Builds of other branches only publish images.
+  update-image-tags:
+    needs: [build-auth, build-rider, build-dispatch, build-driver, build-location-tracker, build-admin]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update image tags
+        env:
+          AUTH: ${{ needs.build-auth.result }}
+          RIDER: ${{ needs.build-rider.result }}
+          DISPATCH: ${{ needs.build-dispatch.result }}
+          DRIVER: ${{ needs.build-driver.result }}
+          LOCATION_TRACKER: ${{ needs.build-location-tracker.result }}
+          ADMIN: ${{ needs.build-admin.result }}
+        run: |
+          built=()
+          if [ "$AUTH" = success ]; then built+=(auth-service); fi
+          if [ "$RIDER" = success ]; then built+=(rider-service); fi
+          if [ "$DISPATCH" = success ]; then built+=(dispatch-engine); fi
+          if [ "$DRIVER" = success ]; then built+=(driver-service); fi
+          if [ "$LOCATION_TRACKER" = success ]; then built+=(location-tracker); fi
+          if [ "$ADMIN" = success ]; then built+=(admin-service); fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Start again from the latest main if something else was pushed meanwhile
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            deployment/scripts/set-image-tags.sh "$GITHUB_SHA" "${built[@]}"
+            if git diff --quiet; then
+              echo "Tags are already up to date"
+              exit 0
+            fi
+            git commit -am "Deploy ${built[*]} at ${GITHUB_SHA::7}"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+          done
+          exit 1

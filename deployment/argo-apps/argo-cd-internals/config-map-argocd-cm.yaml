@@ -100,4 +100,4 @@ data:
       - BackgroundScanReport
       - ClusterBackgroundScanReport
       - UpdateRequest
-  timeout.reconciliation: "0"
+  timeout.reconciliation: 180s # how often to check GitHub; "0" turns it off
